@@ -1,0 +1,52 @@
+.video-source-switch,
+.video-local-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+}
+
+.video-source-switch {
+  margin: .5rem 0 .7rem;
+}
+
+.video-source-switch button[aria-pressed="true"] {
+  color: #f3fae8;
+  background: var(--forest);
+  border-color: var(--forest);
+}
+
+.video-player-status,
+#video-local-status {
+  color: var(--muted);
+  font-size: .92rem;
+  overflow-wrap: anywhere;
+}
+
+.video-player-status {
+  margin-block: .25rem .7rem;
+}
+
+#video-frame {
+  overflow: hidden;
+  border-radius: .6rem;
+  background: #0e201a;
+}
+
+#video-frame iframe,
+#video-frame video {
+  display: block;
+  border: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 54dvh;
+  object-fit: contain;
+}
+
+.video-local-tools {
+  margin-top: .8rem;
+}
+
+#video-local-status {
+  flex-basis: 100%;
+}

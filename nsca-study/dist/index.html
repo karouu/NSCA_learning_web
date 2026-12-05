@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="以交互人体模型、动态训练图解和逐章题库学习 NSCA-CPT 第三版卷一。">
+  <meta name="theme-color" content="#10251f">
+  <title>训练学研习室 · NSCA-CPT 第三版</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="video-player.css">
+  <link rel="stylesheet" href="anatomy.css?v=1.3.1">
+  <link rel="stylesheet" href="chapter-views.css?v=26c">
+  <link rel="stylesheet" href="practice.css?v=26c">
+  <link rel="stylesheet" href="science-views.css?v=26b">
+  <link rel="stylesheet" href="movement-scenes.css?v=26b">
+  <link rel="stylesheet" href="chapter-layouts.css?v=26c">
+  <link rel="stylesheet" href="site-shell.css?v=1.3.0">
+  <link rel="stylesheet" href="sources.css?v=1.3.0">
+  <script defer src="data/chapters.js"></script>
+  <script defer src="data/motions.js"></script>
+  <script defer src="data/videos.js"></script>
+  <script defer src="data/quiz-a.js"></script>
+  <script defer src="data/quiz-b.js"></script>
+  <script defer src="data/quiz-c.js"></script>
+  <script defer src="data/quiz-d.js"></script>
+  <script defer src="data/quiz-e.js"></script>
+  <script defer src="data/quiz-f.js"></script>
+  <script defer src="data/practice-items.js?v=26b"></script>
+  <script defer src="cardiac.js?v=1.3.2"></script>
+  <script defer src="anatomy.js?v=1.3.2"></script>
+  <script defer src="science-motion.js"></script>
+  <script defer src="movement-scenes.js?v=26b"></script>
+  <script defer src="motion.js?v=26b"></script>
+  <script defer src="practice.js?v=26c"></script>
+  <script defer src="chapter-views.js?v=26b"></script>
+  <script defer src="science-views.js?v=26b"></script>
+  <script defer src="chapter-layouts.js?v=26c"></script>
+  <script defer src="video-player.js"></script>
+  <script defer src="sources.js?v=1.3.0"></script>
+  <script defer src="app.js?v=1.3.0"></script>
+  <script defer src="site-shell.js?v=1.3.0"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="训练学研习室首页">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><strong>训练学研习室</strong><small>NSCA-CPT · 第三版</small></span>
+    </a>
+    <nav class="main-nav" aria-label="学习内容">
+      <a href="#home" data-nav="home">课程导览</a>
+      <a href="#sources" data-nav="sources" aria-label="学习内容索引"><span class="nav-index-full">学习内容索引</span><span class="nav-index-short" aria-hidden="true">索引</span></a>
+      <a href="#anatomy" data-nav="anatomy">3D 人体</a>
+      <a href="#videos" data-nav="videos">视频库</a>
+    </nav>
+    <div class="top-actions">
+      <button class="search-button" type="button" id="open-search" aria-label="搜索章节和视频"><span aria-hidden="true">⌕</span><span class="search-text">搜索</span><kbd>/</kbd></button>
+      <nav class="study-nav" aria-label="测验和错题">
+        <a href="#quiz" data-nav="quiz">章节测验</a>
+        <a href="#review" data-nav="review">错题本<span id="nav-wrong" hidden></span></a>
+      </nav>
+    </div>
+    <button class="outline mobile-index" type="button" id="open-index" aria-label="打开教材目录">目录</button>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" aria-label="教材目录" id="sidebar">
+      <div class="side-head"><p class="eyebrow">官方教材 · 卷一</p><h2>学习目录</h2></div>
+      <nav id="chapter-nav" aria-label="章节"></nav>
+      <div class="side-foot">
+        <button type="button" class="site-version" data-version-history aria-haspopup="dialog"><span>更新记录 ↗</span></button>
+      </div>
+    </aside>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <dialog id="search-dialog"><div class="dialog-wrap">
+    <div class="dialog-head"><h2>搜索研习室</h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>
+    <label class="sr-only" for="search-input">章节、概念或视频</label>
+    <input type="search" id="search-input" placeholder="搜索深蹲、能量系统、心率…" autocomplete="off">
+    <div id="search-results"></div>
+  </div></dialog>
+  <dialog id="index-dialog"><div class="dialog-wrap">
+    <div class="dialog-head"><h2>教材目录</h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>
+    <nav id="mobile-chapters" aria-label="移动端章节目录"></nav>
+    <div class="mobile-directory-footer">
+      <button type="button" class="site-version" data-version-history aria-haspopup="dialog"><span>更新记录 ↗</span></button>
+    </div>
+  </div></dialog>
+  <dialog id="version-dialog" aria-labelledby="version-dialog-title"><div class="dialog-wrap">
+    <div class="dialog-head"><h2 id="version-dialog-title">更新记录 · Changelog</h2><form method="dialog"><button class="close" aria-label="关闭版本历史">×</button></form></div>
+    <ol class="version-history">
+      <li>
+        <div class="version-history-meta"><h3>v1.3.2</h3><time datetime="2026-12-04">2026-12-04</time></div>
+        <ul>
+          <li>播放心搏时，心壁和血管壁变为半透明，显示经过心腔和大血管的血流。</li>
+          <li>暂停、查看心动阶段或转动模型时恢复实体外观。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="version-history-meta"><h3>v1.3.1</h3><time datetime="2026-12-04">2026-12-04</time></div>
+        <ul>
+          <li>用红蓝两色的流动血液演示泵血方向，移除模型上的标注和箭头。</li>
+          <li>心搏演示增加五档速度，每搏可放慢至 12 秒。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="version-history-meta"><h3>v1.3.0</h3><time datetime="2026-12-03">2026-12-03</time></div>
+        <ul>
+          <li>心脏模型增加搏动和左右心血流箭头，可慢放、暂停或逐阶段观察。</li>
+          <li>重新排列导航，把搜索、章节测验和错题本放到右侧。</li>
+          <li>在顶部加入学习内容索引，可按章定位知识点、教材页码和原图，查阅引用与延伸阅读。</li>
+          <li>在教材目录底部显示版本与日期，点击查看更新记录。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="version-history-meta"><h3>v1.2.0</h3><time datetime="2026-12-03">2026-12-03</time></div>
+        <ul>
+          <li>调整肌束纹理、相邻肌肉的配色与表面光照。</li>
+          <li>把测验入口移到顶栏，并将各章的教材原图放在对应讲解旁。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="version-history-meta"><h3>v1.1.0</h3><time datetime="2026-12-03">2026-12-03</time></div>
+        <ul>
+          <li>按主题重新编排各章，调整教材图表、人体模型和动态讲解的位置。</li>
+          <li>引入 BodyParts3D 解剖图谱。新增 52 道题，支持动作观察、配对、排序等题型。视频弹窗支持切换 YouTube 嵌入和自备的本地视频。</li>
+        </ul>
+      </li>
+      <li>
+        <div class="version-history-meta"><h3>v1.0.0</h3><time datetime="2026-12-02">2026-12-02</time></div>
+        <ul>
+          <li>首次提供教材 26 章的图表、动态讲解、3D 人体、原创练习和章节视频库。</li>
+        </ul>
+      </li>
+    </ol>
+    <p class="version-history-note">早期版本根据已有更新记录补记。</p>
+  </div></dialog>
+
+  <dialog id="figure-dialog" class="figure-dialog"><div class="dialog-wrap">
+    <div class="dialog-head"><h2 id="figure-dialog-title">教材图表</h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>
+    <div class="figure-preview"><img id="figure-preview" alt=""></div>
+    <a class="button primary" id="figure-external" target="_blank" rel="noopener">在教材 PDF 中打开</a>
+  </div></dialog>
+  <dialog id="video-dialog" class="video-dialog" aria-labelledby="video-dialog-title"><div class="dialog-wrap">
+    <div class="dialog-head"><h2 id="video-dialog-title">YouTube</h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>
+    <div class="video-source-switch" role="group" aria-label="播放来源">
+      <button type="button" class="outline" id="video-source-youtube" aria-pressed="true">YouTube 嵌入</button>
+      <button type="button" class="outline" id="video-source-local" aria-pressed="false">本地视频</button>
+    </div>
+    <p id="video-player-status" class="video-player-status" role="status" hidden></p>
+    <div id="video-frame" hidden></div>
+    <div class="video-local-tools" id="video-local-tools" hidden>
+      <button type="button" class="outline" id="video-local-choose">选择本地视频</button>
+      <button type="button" class="text-button" id="video-local-remove" hidden>移除本地副本</button>
+      <input id="video-local-file" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.ogv,.mkv" hidden>
+      <p id="video-local-status" role="status"></p>
+    </div>
+    <p id="video-dialog-note"></p>
+    <a class="button primary" id="video-external" target="_blank" rel="noopener noreferrer">在 YouTube 打开</a>
+  </div></dialog>
+</body>
+</html>

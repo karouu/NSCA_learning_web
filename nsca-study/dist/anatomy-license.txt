@@ -1,0 +1,8 @@
+BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
+
+Data source: BodyParts3D 4.0, IS-A polygon mesh collection, Database Center for Life Science.
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+License information: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Adaptations for this local study atlas include selecting structures, simplifying and quantizing polygon data, limiting the length of the inferior vena cava, assigning tissue colors, orienting the meshes, and grouping them for study. The archive element codes and anatomical names are preserved in anatomy-atlas.js. No endorsement by the licensor is implied.
