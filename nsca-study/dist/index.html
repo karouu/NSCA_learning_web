@@ -9,7 +9,7 @@
   <title>训练学研习室 · NSCA-CPT 第三版</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="video-player.css">
-  <link rel="stylesheet" href="anatomy.css?v=1.4.0-1">
+  <link rel="stylesheet" href="anatomy.css?v=1.4.1">
   <link rel="stylesheet" href="chapter-views.css?v=26c">
   <link rel="stylesheet" href="practice.css?v=26c">
   <link rel="stylesheet" href="science-views.css?v=26b">
@@ -28,7 +28,7 @@
   <script defer src="data/quiz-f.js"></script>
   <script defer src="data/practice-items.js?v=26b"></script>
   <script defer src="cardiac.js?v=1.4.0"></script>
-  <script defer src="anatomy.js?v=1.4.0-1"></script>
+  <script defer src="anatomy.js?v=1.4.1"></script>
   <script defer src="science-motion.js"></script>
   <script defer src="movement-scenes.js?v=26b"></script>
   <script defer src="motion.js?v=26b"></script>
@@ -88,7 +88,15 @@
   </div></dialog>
   <dialog id="version-dialog" aria-labelledby="version-dialog-title"><div class="dialog-wrap">
     <div class="dialog-head"><h2 id="version-dialog-title">更新记录 · Changelog</h2><form method="dialog"><button class="close" aria-label="关闭版本历史">×</button></form></div>
+    <!-- 每次修改网站后在顶部补记版本、日期和改动。侧栏读取第一条记录。 -->
     <ol class="version-history">
+      <li>
+        <div class="version-history-meta"><h3>v1.4.1</h3><time datetime="2026-12-11">2026-12-11</time></div>
+        <ul>
+          <li>点选 3D 心脏结构时，选中部位以金色高亮，周围组织变暗，仍可查看血流。</li>
+          <li>局部放大时可透视被遮挡的细小血管。选择心静脉与冠状窦时自动切到背面。</li>
+        </ul>
+      </li>
       <li>
         <div class="version-history-meta"><h3>v1.4.0</h3><time datetime="2026-12-10">2026-12-10</time></div>
         <ul>
