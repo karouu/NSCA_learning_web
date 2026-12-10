@@ -557,31 +557,52 @@
     const center = high.map((v, i) => (v + low[i]) / 2);
     const span = high.map((v, i) => v - low[i]);
     const margin = close && mode === "region" ? 2.1 : 1.12;
-    const height = Math.max(span[1], close ? .20 : 0);
+    const cardiacPiece = layer === "cardiac" && state.highlightCardiac && state.element;
+    const height = close ? Math.max(span[1], cardiacPiece ? .12 : .20) : span[1];
     const width = Math.max(span[0], span[2]);
     // Include depth, so a long bone or a tibial plateau stays in view when rotated.
     const scale = 1.94 * zoom / (margin * Math.max(height, width / aspect, close ? width * .82 : 0, .08));
     if (close && mode === "isolated") visible = focus;
+    let foreground;
     if (close && mode === "region") {
       const radius = 1.65 / scale * Math.max(1, aspect);
       visible = visible.filter(range => range.min.every((a, i) => a <= center[i] + radius && range.max[i] >= center[i] - radius));
+      if (cardiacPiece) {
+        // Reveal a selected detail through the translucent surroundings in close-up.
+        foreground = focus[0];
+        visible = visible.filter(range => range !== foreground);
+        visible.push(foreground);
+      }
     }
-    return { visible, center, scale };
+    return { visible, center, scale, foreground };
   }
 
-  function surfaceColor(range, state) {
-    if (!isSelected(range, state) || (state.side && state.mode !== "whole" && range.side !== state.side)) return range.color;
-    if (state.mode === "isolated") return range.color;
-    if (range.id === "heart" && !state.element) return range.color;
-    const strength = range.texture ? .34 : .46;
-    return range.color.map((v, i) => v * (1 - strength) + [.98, .76, .35][i] * strength);
-  }
+  const cardiacAccent = [1, .81, .30];
+  const cardiacContext = [.24, .34, .40];
 
-  function surfaceOpacity(range, state) {
-    if (!state.seeThrough || range.layer !== "cardiac") return 1;
-    if (range.id === "heart" || range.id === "atria") return .28;
-    if (range.id === "coronary" || range.id === "cardiacVeins") return .6;
-    return .34;
+  function surfaceStyle(range, state, revealDetail) {
+    const selected = isSelected(range, state) &&
+      (!state.side || state.mode === "whole" || range.side === state.side);
+    const cardiac = range.layer === "cardiac";
+    let color = range.color;
+    let opacity = 1;
+    if (cardiac && state.seeThrough) {
+      if (range.id === "heart" || range.id === "atria") opacity = .28;
+      else if (range.id === "coronary" || range.id === "cardiacVeins") opacity = .6;
+      else opacity = .34;
+    }
+    if (cardiac && state.highlightCardiac) {
+      color = selected ? cardiacAccent : cardiacContext;
+      // Keep the animated blood visible through both the selection and its surroundings.
+      if (state.seeThrough) opacity = selected ? .64 : opacity * .72;
+      else if (revealDetail && !selected) opacity = .46;
+      return { color, opacity, highlighted: selected };
+    }
+    if (selected && state.mode !== "isolated" && (range.id !== "heart" || state.element)) {
+      const strength = range.texture ? .34 : .46;
+      color = color.map((v, i) => v * (1 - strength) + [.98, .76, .35][i] * strength);
+    }
+    return { color, opacity, highlighted: false };
   }
 
   const vertexCode = `
@@ -620,6 +641,7 @@
     varying vec2 vTexture;
     uniform vec3 uColor;
     uniform float uPick;
+    uniform float uHighlight;
     uniform float uWallOpacity;
     uniform vec2 uTissue;
 
@@ -658,6 +680,7 @@
         light = (0.42 + 0.75*diffuse + bounce - edge*0.08)*(1.0-1.2*vTexture.x) + grain;
         sheen = 1.15*pow(reflectance,12.0) + 0.68*pow(reflectance,46.0);
       }
+      if (uHighlight > 0.5) light = 0.47 + 0.49 * light + 0.25 * edge;
       vec3 surface = uColor * light + vec3(0.10, 0.078, 0.058) * sheen;
       // The front surface stays more visible at grazing angles.
       float opacity = mix(uWallOpacity, 1.0, 0.63 * edge);
@@ -733,6 +756,7 @@
     const center = gl.getUniformLocation(program, "uCenter");
     const color = gl.getUniformLocation(program, "uColor");
     const picking = gl.getUniformLocation(program, "uPick");
+    const highlight = gl.getUniformLocation(program, "uHighlight");
     const opacity = gl.getUniformLocation(program, "uWallOpacity");
     const tissue = gl.getUniformLocation(program, "uTissue");
     gl.enable(gl.DEPTH_TEST);
@@ -759,17 +783,25 @@
         gl.disableVertexAttribArray(atrial);
         gl.disableVertexAttribArray(ventricular);
       }
-      const seeThrough = cardiac && state.seeThrough;
-      if (!seeThrough) gl.uniform1f(opacity, 1);
+      const translucent = state.seeThrough || !!frame.foreground;
+      if (!translucent) gl.uniform1f(opacity, 1);
+      if (!state.highlightCardiac) gl.uniform1f(highlight, 0);
       for (const range of frame.visible) {
-        const hit = range.number + 1;
-        gl.uniform3fv(color, pick ? [(hit & 255) / 255, (hit >> 8) / 255, 0] : surfaceColor(range, state));
+        if (range === frame.foreground) gl.clear(gl.DEPTH_BUFFER_BIT);
+        if (pick) {
+          const hit = range.number + 1;
+          gl.uniform3f(color, (hit & 255) / 255, (hit >> 8) / 255, 0);
+        } else {
+          const style = surfaceStyle(range, state, frame.foreground);
+          gl.uniform3fv(color, style.color);
+          if (translucent) gl.uniform1f(opacity, style.opacity);
+          if (state.highlightCardiac) gl.uniform1f(highlight, Number(style.highlighted));
+        }
         const texture = range.texture || 0;
         const footprint = texture && !derivatives
           ? 125 / Math.max(1, Math.max(range.max[0] - range.min[0], range.max[2] - range.min[2]) * scale * canvas.height / 2)
           : 0;
         gl.uniform2f(tissue, cardiac ? -1 : texture, footprint);
-        if (seeThrough) gl.uniform1f(opacity, surfaceOpacity(range, state));
         if (cardiac) {
           gl.bindBuffer(gl.ARRAY_BUFFER, strokes);
           gl.vertexAttribPointer(atrial, 3, gl.FLOAT, false, 24, range.strokeOffset*4);
@@ -844,7 +876,7 @@
         last = null;
       }
       const frameState = [yaw, pitch, zoom, layer, active, preview, state.element, state.side, state.mode,
-        canvas.width, canvas.height, state.atrial, state.ventricular, state.seeThrough];
+        canvas.width, canvas.height, state.atrial, state.ventricular, state.seeThrough, state.highlightCardiac];
       if (last && frameState.every((value, index) => value === last[index])) {
         return;
       }
@@ -862,9 +894,9 @@
       const center = frame.center;
       const strokes = layer === "cardiac" && geometry.strokes;
       for (const range of frame.visible) {
+        if (range === frame.foreground) depthData.fill(-Infinity);
         const { first, count, pointStart, pointEnd } = range;
-        const tone = surfaceColor(range, state);
-        const opacity = surfaceOpacity(range, state);
+        const { color: tone, opacity, highlighted } = surfaceStyle(range, state, frame.foreground);
         const texture = range.texture || 0;
         const identifier = range.number + 1;
         for (let i = pointStart; i < pointEnd; i += 6) {
@@ -905,6 +937,7 @@
             projected[i + 3] = .49 + .65 * diffuse + .08 * edge ** 3;
             projected[i + 4] = reflection ** 16;
           }
+          if (highlighted) projected[i + 3] = .47 + .49 * projected[i + 3] + .25 * Math.max(0, edge) ** 3;
         }
 
         const end = first + count;
@@ -1077,7 +1110,7 @@
   }
 
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-  const reverse = new Set(["back", "spine", "triceps", "hip", "hamstrings", "calf"]);
+  const reverse = new Set(["back", "spine", "triceps", "hip", "hamstrings", "calf", "cardiacVeins"]);
 
   function mount(container, { focus, compact = false } = {}) {
     geometry ??= readAtlas();
@@ -1092,6 +1125,7 @@
       element: "",
       side: "",
       mode: compact && initialId && initialLayer !== "cardiac" ? "region" : "whole",
+      highlightCardiac: false,
       yaw: reverse.has(initialId) ? Math.PI - .17 : -.17,
       pitch: 0,
       zoom: 1
@@ -1171,8 +1205,9 @@
       canvas.insertAdjacentHTML("afterend", '<p class="na-unavailable">当前浏览器无法绘制三维模型。可在结构列表中查看各部位说明。</p>');
     }
 
+    const root = container.firstElementChild;
     const heartbeat = view && geometry.strokes
-      ? window.NSCACardiac.mount(container.firstElementChild, state, draw, framing, updateDetails, view.paced)
+      ? window.NSCACardiac.mount(root, state, draw, framing, updateDetails, view.paced)
       : null;
 
     function draw() {
@@ -1185,6 +1220,7 @@
 
     function updateDetails() {
       const selected = state.element && geometry.ranges.find(range => range.code === state.element);
+      root.classList.toggle("na-heart--highlighted", state.highlightCardiac && !!view);
       label.textContent = selected ? layerNames[state.layer] + " / " + elementName(selected) : layerNames[state.layer];
       study.hidden = !state.active || !view;
       study.querySelectorAll("[data-na-mode]").forEach(button => {
@@ -1216,7 +1252,7 @@
       }));
     }
 
-    function choose(id, faceStructure = false, piece) {
+    function choose(id, { faceStructure = false, piece, highlight = true } = {}) {
       heartbeat?.pause();
       state.active = id;
       state.element = piece?.code || "";
@@ -1226,6 +1262,7 @@
         state.layer = piece.layer;
         showParts();
       }
+      state.highlightCardiac = state.layer === "cardiac" && highlight;
       if (faceStructure) {
         state.yaw = reverse.has(id) ? Math.PI - .17 : -.17;
         state.pitch = 0;
@@ -1250,6 +1287,7 @@
       const value = elementSelect.value;
       state.side = value.startsWith("side:") ? value.slice(5) : "";
       state.element = state.side ? "" : value;
+      state.highlightCardiac = state.layer === "cardiac";
       state.zoom = 1;
       if (value && state.mode === "whole") state.mode = "region";
       updateDetails();
@@ -1274,11 +1312,11 @@
       state.zoom = 1;
       state.pitch = 0;
       showParts();
-      choose(state.layer === "cardiac" ? "heart" : "", true);
+      choose(state.layer === "cardiac" ? "heart" : "", { faceStructure: true, highlight: false });
     });
     parts.addEventListener("click", event => {
       const button = event.target.closest("[data-na-part]");
-      if (button) choose(button.dataset.naPart, true);
+      if (button) choose(button.dataset.naPart, { faceStructure: true });
     });
     container.querySelector(".na-tools").addEventListener("click", event => {
       const action = event.target.closest("[data-na-action]")?.dataset.naAction;
@@ -1292,6 +1330,7 @@
         if (action === "reset") {
           state.zoom = 1;
           state.mode = "whole";
+          state.highlightCardiac = false;
           updateDetails();
         }
         draw();
@@ -1336,7 +1375,7 @@
       if (!pointers.size) stage.classList.remove("na-stage--dragging");
       if (hit && event.type === "pointerup" && !multi && traveled < 5) {
         const piece = view.pick(state, event.clientX, event.clientY);
-        if (piece) choose(piece.id, false, piece);
+        if (piece) choose(piece.id, { piece });
       }
     }
     canvas.addEventListener("pointerup", endPointer);

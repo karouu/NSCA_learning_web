@@ -270,6 +270,12 @@
   background: #e7f1c2;
 }
 
+.na-heart--highlighted .na-parts button[aria-pressed="true"] {
+  color: #49340e;
+  border-color: #c19133;
+  background: #ffe6a3;
+}
+
 .nsca-anatomy--compact {
   grid-template-columns: minmax(0, 1.25fr) minmax(15rem, 1fr);
 }
