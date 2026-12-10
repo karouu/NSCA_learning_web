@@ -579,9 +579,9 @@
 
   function surfaceOpacity(range, state) {
     if (!state.seeThrough || range.layer !== "cardiac") return 1;
-    if (range.id === "heart" || range.id === "atria") return .25;
-    if (range.id === "coronary" || range.id === "cardiacVeins") return .58;
-    return .32;
+    if (range.id === "heart" || range.id === "atria") return .28;
+    if (range.id === "coronary" || range.id === "cardiacVeins") return .6;
+    return .34;
   }
 
   const vertexCode = `
@@ -1256,8 +1256,12 @@
       draw();
     });
 
+    // The WebGL view keeps beating while the reader turns or zooms the model.
+    // The software fallback pauses, because each frame is costly.
+    const holdBeat = () => view?.paced ? heartbeat?.pause() : false;
+
     function zoom(amount) {
-      heartbeat?.pause();
+      holdBeat();
       state.zoom = clamp(state.zoom * amount, .68, 3.2);
       draw();
     }
@@ -1282,7 +1286,7 @@
       if (action === "plus" || action === "minus") {
         zoom(action === "plus" ? 1.20 : 1 / 1.20);
       } else {
-        heartbeat?.pause();
+        holdBeat();
         state.yaw = action === "back" ? Math.PI : action === "reset" ? -.17 : 0;
         state.pitch = 0;
         if (action === "reset") {
@@ -1307,12 +1311,12 @@
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
       stage.classList.add("na-stage--dragging");
-      if (heartbeat?.pause()) draw();
+      if (holdBeat()) draw();
     });
     canvas.addEventListener("pointermove", event => {
       const before = pointers.get(event.pointerId);
       if (!before) return;
-      heartbeat?.pause();
+      holdBeat();
       const after = { x: event.clientX, y: event.clientY };
       const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
       pointers.set(event.pointerId, after);
@@ -1340,11 +1344,15 @@
     canvas.addEventListener("lostpointercapture", endPointer);
     canvas.addEventListener("keydown", event => {
       const { key } = event;
+      if (key === " " && heartbeat?.toggle()) {
+        event.preventDefault();
+        return;
+      }
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "-", "+", "="].includes(key)) return;
       event.preventDefault();
       if (key === "-" || key === "+" || key === "=") zoom(key === "-" ? 1 / 1.20 : 1.20);
       else {
-        heartbeat?.pause();
+        holdBeat();
         if (key === "ArrowLeft") state.yaw -= .18;
         if (key === "ArrowRight") state.yaw += .18;
         if (key === "ArrowUp") state.pitch = clamp(state.pitch - .16, -1.19, 1.19);

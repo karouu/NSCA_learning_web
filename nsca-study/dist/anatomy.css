@@ -363,6 +363,29 @@
   height:calc(100% - 95px);
 }
 .na-flow { pointer-events:none }
+.na-flow[hidden] { display:none }
+.beat-legend {
+  position:absolute;
+  z-index:2;
+  top:46px;
+  left:1.15rem;
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 12px;
+  padding:4px 10px;
+  border-radius:999px;
+  background:#0b1f25b8;
+  color:#cfe0e3;
+  font-size:.74rem;
+  font-weight:600;
+  pointer-events:none;
+}
+.beat-legend[hidden], .beat-legend [hidden] { display:none }
+.beat-legend span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap }
+.beat-legend i { width:9px; height:9px; border-radius:50% }
+.beat-legend [data-oxygen=right] i { background:#269bff; box-shadow:0 0 6px #269bffaa }
+.beat-legend [data-oxygen=left] i { background:#ff4158; box-shadow:0 0 6px #ff4158aa }
+.beat-legend-arrow b { color:#dff789; letter-spacing:-2px; font-size:.9rem; line-height:1 }
 .na-heart .na-top { top:10px }
 .na-heart .na-bottom { bottom:9px }
 .na-heart .na-tabs, .na-heart .na-tools { background:#11242c }
@@ -383,6 +406,9 @@
 .beat-routes [aria-pressed=true] { border-color:currentColor; background:#31474c }
 .beat-routes [data-route=right][aria-pressed=true] { background:#204560 }
 .beat-routes [data-route=left][aria-pressed=true] { background:#57333e }
+.beat-routes .beat-toggle { margin-left:auto; color:#dfeee0; border-style:dashed }
+.beat-routes .beat-toggle[aria-pressed=true] { border-style:solid; border-color:#dff789; color:#e7f7b5; background:#2c3f2a }
+.beat-routes .beat-toggle:disabled { opacity:.45; cursor:default }
 .beat-path { margin:9px 0 14px; font-size:.86rem; line-height:1.55 }
 .beat-path p { margin:0 }
 .beat-path p+p { margin-top:4px }
@@ -392,7 +418,33 @@
   white-space:nowrap;
 }
 .beat-speed { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-size:.83rem }
-.beat-playback input { min-width:52px; flex:1; accent-color:#dbf581; cursor:pointer }
+.beat-playback input {
+  min-width:52px;
+  flex:1;
+  height:8px;
+  margin:0;
+  border-radius:4px;
+  cursor:pointer;
+  -webkit-appearance:none;
+  appearance:none;
+  /* Phase segments: filling, atrial systole, ejection, relaxation. */
+  background:linear-gradient(90deg,#2f8396 0 32%,#6a9d55 32% 46%,#c95a43 46% 84%,#5a75a0 84%);
+}
+.beat-playback input::-webkit-slider-thumb {
+  -webkit-appearance:none;
+  width:16px; height:16px;
+  border-radius:50%;
+  background:#ddf578;
+  border:2px solid #193a2a;
+  box-shadow:0 0 0 2px #ddf57855;
+}
+.beat-playback input::-moz-range-thumb {
+  width:13px; height:13px;
+  border-radius:50%;
+  background:#ddf578;
+  border:2px solid #193a2a;
+}
+.beat-playback input:focus-visible { outline:2px solid #ddf578; outline-offset:4px }
 .beat-playback select,.beat-playback button {
   min-height:34px;
   border:1px solid #63848a;
@@ -413,11 +465,53 @@
   border-radius:0;
   white-space:nowrap;
 }
-.beat-phases button[aria-pressed=true] { border-color:#dff789; color:#e7f7b5 }
-.beat-explanation { line-height:1.55; min-height:3.1em; margin:9px 0 0; font-size:.89rem; color:#eaf4ed }
+.beat-phases button[aria-pressed=true] { border-color:var(--phase); color:#f1f9dc; background:linear-gradient(0deg,color-mix(in srgb,var(--phase) 22%,transparent),transparent) }
+.beat-phases button { --phase:#dff789; border-bottom-width:3px }
+.beat-phases button:nth-child(1) { --phase:#4fb3c9 }
+.beat-phases button:nth-child(2) { --phase:#8fc66f }
+.beat-phases button:nth-child(3) { --phase:#f07a5f }
+.beat-phases button:nth-child(4) { --phase:#86a2d6 }
+.beat-valves { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap }
+.beat-valves > span {
+  flex:1 1 12rem;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 10px;
+  border:1px solid #3c5a61;
+  border-radius:8px;
+  background:#10252b;
+  font-size:.82rem;
+  color:#c6d8dc;
+  transition:border-color .2s, background .2s;
+}
+.beat-valves small { display:block; font-size:.72rem; color:#8eaab0 }
+.beat-valves b { margin-left:auto; font-weight:700; color:#e9eef0 }
+.beat-valves i {
+  position:relative;
+  flex:none;
+  width:16px; height:16px;
+  border-radius:50%;
+  border:2px solid #e9eef0;
+}
+.beat-valves i::after {
+  content:"";
+  position:absolute;
+  left:50%; top:1px; bottom:1px;
+  width:2px;
+  margin-left:-1px;
+  background:#e9eef0;
+  transition:transform .2s;
+}
+.beat-valves .is-open { border-color:#a6c45a; background:#1f3424 }
+.beat-valves .is-open b { color:#dff789 }
+.beat-valves .is-open i { border-color:#dff789 }
+.beat-valves .is-open i::after { transform:scaleY(0) }
+.beat-explanation strong { display:block; margin-bottom:2px; color:#dff789; font-weight:650 }
+.beat-explanation { line-height:1.55; min-height:4.65em; margin:9px 0 0; font-size:.89rem; color:#eaf4ed }
 .beat-note { margin:0; color:#375961; font-size:.86rem; line-height:1.6; border-left:3px solid #87a8b4; padding-left:12px }
 @media(max-width:1000px) {
-  .beat-explanation { min-height:4.65em }
+  .beat-explanation { min-height:6.2em }
 }
 @media(max-width:720px) {
   .na-heart { grid-template-areas:"heart" "playback" "panel"; grid-template-rows:auto auto auto }
@@ -427,4 +521,5 @@
   .beat-routes button { padding-inline:6px; font-size:.76rem }
   .beat-routes { gap:4px }
   .beat-explanation { font-size:.82rem }
+  .beat-legend { font-size:.68rem; gap:3px 8px }
 }
