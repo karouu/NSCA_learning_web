@@ -22,6 +22,11 @@
     core: ["腹壁 · 腹外斜肌与腹白线", "腹外斜肌位于腹壁外侧，其肌纤维大多向内下方走行。单侧收缩能协助躯干向对侧旋转。腹白线位于腹壁正中。"],
     back: ["背部 · 斜方肌与肩胛周围肌", "沿背部中线向肩峰追踪斜方肌。菱形肌位于其深面，连接脊柱与肩胛骨内侧缘，参与肩胛骨后缩。"],
     spine: ["脊柱与竖脊肌", "脊柱分为颈、胸、腰、骶和尾段。竖脊肌参与伸展和抗屈，协助控制髋铰链动作中的躯干姿势。"],
+    cervical: ["颈椎 (C1–C7)", "7 块颈椎构成向前凸的颈曲。C1 寰椎与 C2 枢椎协同完成点头与转头，C7 棘突长称隆椎。椎间孔穿出 8 对颈神经（C1–C8），组成颈丛（含膈神经）与臂丛。"],
+    thoracic: ["胸椎 (T1–T12)", "12 块胸椎构成向后凸的胸曲，借肋椎关节连接 12 对肋骨围成胸廓。关节面利于水平面旋转；下方穿出 12 对胸神经（肋间神经与肋下神经）支配胸腹壁。"],
+    lumbar: ["腰椎 (L1–L5)", "5 块腰椎椎体粗大，构成向前凸的腰曲以承担躯干与外加负重。成人脊髓在 L1–L2 终于脊髓圆锥，其下为马尾；5 对腰神经参与腰丛（股神经、闭孔神经）与腰骶干。"],
+    sacrum: ["骶骨与尾骨", "5 块骶椎融合为骶骨，借骶髂关节将脊柱负荷传至骨盆与下肢，下接尾骨。L4–S4 组成骶丛，经坐骨大孔发出坐骨神经（分胫神经与腓总神经）支配下肢后侧与小腿足部。"],
+    spinalNerves: ["脊髓与脊神经 (31 对)", "椎管内的脊髓与马尾自上而下发出颈 8、胸 12、腰 5、骶 5、尾 1 共 31 对脊神经。可开启「透视椎管」观察颈膨大、腰骶膨大、脊髓圆锥（L1–L2）及全身神经丛走向。"],
     hip: ["臀部 · 臀大肌与臀中肌", "臀大肌参与髋伸展。臀中肌参与髋外展并稳定单腿支撑时的骨盆。可从背面观察臀肌与股骨近端的关系。"],
     quadriceps: ["大腿前侧 · 股四头肌", "股四头肌伸膝。股直肌还跨过髋关节并参与屈髋。深蹲下落时，股四头肌参与控制膝屈曲。"],
     hamstrings: ["大腿后侧 · 腘绳肌", "腘绳肌参与屈膝，多数还跨过髋关节并参与伸髋。股二头肌短头只跨过膝关节。"],
@@ -44,13 +49,21 @@
     caval: ["腔静脉", "上腔静脉和下腔静脉将体循环回流的血液带入右心房。"]
   };
 
+  const boneStructures = {
+    spine: ["脊柱总览", "成人脊柱由颈椎 7、胸椎 12、腰椎 5、骶骨 1、尾骨 1 及 23 个椎间盘连结而成，借颈、胸、腰、骶四个生理弯曲缓冲负荷，椎管与椎间孔容纳脊髓并穿出 31 对脊神经。"]
+  };
+  const structureCopy = (id, layer) => (layer === "bone" && boneStructures[id]) || structures[id];
+
   const layerNames = { muscle: "肌肉", bone: "骨骼", cardiac: "心脏" };
   const preferred = {
     shoulder: "muscle", elbow: "muscle", hip: "muscle", knee: "bone",
-    spine: "bone", ankle: "bone", heart: "cardiac", chest: "muscle"
+    spine: "bone", cervical: "bone", thoracic: "bone", lumbar: "bone",
+    sacrum: "bone", spinalNerves: "bone", ankle: "bone", heart: "cardiac", chest: "muscle"
   };
   const focusAliases = {
     muscle: "shoulder", muscles: "shoulder", bone: "spine", skeletal: "spine", skeleton: "spine",
+    cervical: "cervical", thoracic: "thoracic", lumbar: "lumbar", sacrum: "sacrum", sacral: "sacrum",
+    nerve: "spinalNerves", nerves: "spinalNerves", spinalnerves: "spinalNerves", "spinal-nerves": "spinalNerves",
     circulation: "heart", cardiovascular: "heart", cardiac: "heart", respiration: "ribs",
     elbow: "biceps", ankle: "tibia", pelvis: "pelvis", dorsiflexion: "shin",
     glutes: "hip", trunk: "core", core: "core", shoulder: "shoulder"
@@ -61,11 +74,12 @@
     terra: [0.68, 0.28, 0.23], clay: [0.86, 0.43, 0.32], dark: [0.48, 0.19, 0.17],
     tendon: [0.80, 0.57, 0.43], umber: [0.37, 0.18, 0.14], bone: [0.90, 0.82, 0.64],
     joint: [0.75, 0.63, 0.47], side: [0.70, 0.60, 0.45], deep: [0.24, 0.31, 0.25],
-    artery: [0.81, 0.33, 0.25], vein: [0.34, 0.53, 0.59], red: [0.69, 0.24, 0.22]
+    artery: [0.81, 0.33, 0.25], vein: [0.34, 0.53, 0.59], red: [0.69, 0.24, 0.22],
+    nerve: [0.98, 0.84, 0.40]
   };
   const layerParts = {
     muscle: ["neck", "shoulder", "chest", "biceps", "triceps", "forearm", "core", "back", "spine", "hip", "quadriceps", "hamstrings", "knee", "calf", "shin", "foot"],
-    bone: ["skull", "scapula", "spine", "ribs", "humerus", "radius", "pelvis", "femur", "knee", "tibia", "foot"],
+    bone: ["spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "skull", "ribs", "scapula", "humerus", "radius", "pelvis", "femur", "knee", "tibia", "foot"],
     cardiac: ["heart", "atria", "aorta", "pulmonary", "caval"]
   };
 
@@ -291,15 +305,46 @@
       }
     }
 
-    for (let i = 0; i < 23; i += 1) {
-      const y = 4.26 + i * .114;
-      const z = i < 6 ? -.21 - .011 * i : i < 17 ? -.27 - .003 * (i - 6) : -.30 + .031 * (i - 17);
-      const width = i < 7 ? .154 : i < 17 ? .119 : .084;
-      oval(bone, "spine", "bone", [0, y, z], [width, .053, width * .77]);
-      oval(bone, "spine", "joint", [0, y + .050, z], [width * .94, .022, width * .72]);
-      strand(bone, "spine", "joint", [[0, y, z + .019], [0, y, z - width * .7], [0, y - .07, z - width * 1.36]], [.04, .042, .017]);
+    for (let i = 0; i < 24; i += 1) {
+      const seg = i < 5 ? "lumbar" : i < 17 ? "thoracic" : "cervical";
+      const y = 4.44 + i * .108;
+      const z = i < 5 ? -.18 + Math.sin(i / 4 * Math.PI) * .04
+        : i < 17 ? -.20 - Math.sin((i - 5) / 11 * Math.PI) * .11
+        : -.19 + Math.sin((i - 17) / 6 * Math.PI) * .04;
+      const width = i < 5 ? .156 : i < 17 ? .118 : .086;
+      const markSpine = fn => {
+        const startIdx = ranges.length;
+        fn();
+        for (let k = startIdx; k < ranges.length; k++) {
+          ranges[k].inSpine = true;
+          ranges[k].spineRegion = seg;
+        }
+      };
+      markSpine(() => {
+        oval(bone, seg, "bone", [0, y, z], [width, .048, width * .77]);
+        oval(bone, seg, "joint", [0, y + .052, z], [width * .93, .019, width * .72]);
+        strand(bone, seg, "joint", [[0, y, z + .018], [0, y, z - width * .7], [0, y - .065, z - width * 1.36]], [.038, .040, .016]);
+      });
+      for (const s of [-1, 1]) {
+        const idx = ranges.length;
+        strand(bone, "spinalNerves", "nerve", [[0, y + .03, z - .04], [s * (width + .03), y + .01, z - .03], [s * (width + .14), y - .04, z]], [.009, .012, .007]);
+        ranges[idx].isNerve = true;
+        ranges[idx].nerveRegion = seg;
+        ranges[idx].nerveKind = "root";
+      }
     }
-    oval(bone, "spine", "joint", [0, 4.245, -.223], [.224, .295, .101], [0, 1, -.23]);
+    const sacIdx = ranges.length;
+    oval(bone, "sacrum", "joint", [0, 4.22, -.24], [.224, .26, .101], [0, 1, -.24]);
+    oval(bone, "sacrum", "bone", [0, 3.95, -.29], [.058, .085, .042], [0, 1, .18]);
+    for (let k = sacIdx; k < ranges.length; k++) {
+      ranges[k].inSpine = true;
+      ranges[k].spineRegion = "sacrum";
+    }
+    const cordIdx = ranges.length;
+    strand(bone, "spinalNerves", "nerve", [[0, 7.02, -.19], [0, 6.15, -.31], [0, 5.35, -.22], [0, 4.95, -.18]], [.022, .020, .021, .006]);
+    ranges[cordIdx].isNerve = true;
+    ranges[cordIdx].nerveRegion = "cord";
+    ranges[cordIdx].nerveKind = "cord";
     path(bone, "ribs", "bone", [
       [0, 5.41, .357, .019, .024], [0, 5.55, .362, .075, .038], [0, 5.83, .366, .073, .039],
       [0, 6.12, .343, .089, .042], [0, 6.255, .328, .119, .045], [0, 6.336, .300, .068, .035]
@@ -532,20 +577,63 @@
       }
     });
     model.materials = muscleMaterial(model);
+    if (window.NSCASpine) window.NSCASpine.prepare(model);
     if (model.atlas && window.NSCACardiac) model.strokes = window.NSCACardiac.prepare(model);
     return model;
   }
 
+  const spineGroupIds = new Set(["spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves"]);
+  const spineRegionIds = new Set(["cervical", "thoracic", "lumbar", "sacrum"]);
   const layerRanges = layer => geometry.ranges.filter(range => range.layer === layer);
-  const isSelected = (range, state) => range.layer === state.layer && range.id === state.active &&
-    (!state.element || range.code === state.element);
+
+  function boneVisible(range, state) {
+    if (!range.isNerve) return true;
+    const mode = state.nerveMode || "all";
+    if (mode === "none") return false;
+    if (mode === "roots") return range.nerveKind !== "plexus";
+    return true;
+  }
+
+  function isSelected(range, state, forFraming = false) {
+    if (range.layer !== state.layer) return false;
+    if (state.layer === "bone") {
+      if (state.element) {
+        if (range.code === state.element) return true;
+        // Highlight the paired spinal nerve root alongside a selected vertebra (or vice versa).
+        const target = geometry.ranges.find(r => r.code === state.element);
+        if (target && target.spineKind === "vertebra" && range.isNerve && range.code === "NR_" + target.level) return true;
+        if (target && target.nerveKind === "root" && range.spineKind === "vertebra" && range.level === target.level) return true;
+        return false;
+      }
+      if (state.active === "spine") {
+        if (range.inSpine) return true;
+        return !forFraming && state.mode === "isolated" && range.isNerve && range.nerveKind !== "plexus";
+      }
+      if (spineRegionIds.has(state.active)) {
+        if (range.id === state.active) return true;
+        if (!range.isNerve) return false;
+        if (forFraming) return range.nerveKind === "root" && range.nerveRegion === state.active;
+        if (state.mode === "isolated") {
+          return range.nerveRegion === state.active ||
+            (state.active === "cervical" && range.code === "SP_CORD") ||
+            ((state.active === "lumbar" || state.active === "sacrum") && range.code === "SP_CAUDA");
+        }
+        return range.nerveRegion === state.active;
+      }
+      if (state.active === "spinalNerves") return !!range.isNerve;
+    }
+    return range.id === state.active && (!state.element || range.code === state.element);
+  }
 
   function framing(state, aspect) {
     const { layer, mode, side, zoom } = state;
-    const section = layerRanges(layer);
-    let focus = section.filter(range => isSelected(range, state) && (!side || range.side === side));
+    const rawSection = layerRanges(layer);
+    const section = layer === "bone" ? rawSection.filter(r => boneVisible(r, state)) : rawSection;
+    let focus = section.filter(range => isSelected(range, state, true) && (!side || range.side === side));
     const close = !!focus.length && mode && mode !== "whole";
-    let visible = layer === "muscle" && geometry.atlas ? [...section, ...layerRanges("bone")] : section;
+    let visible = layer === "muscle" && geometry.atlas
+      ? [...section, ...layerRanges("bone").filter(r => !r.isNerve)]
+      : section;
     if (!close) focus = visible;
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     for (const range of focus) {
@@ -556,13 +644,17 @@
     }
     const center = high.map((v, i) => (v + low[i]) / 2);
     const span = high.map((v, i) => v - low[i]);
-    const margin = close && mode === "region" ? 2.1 : 1.12;
     const cardiacPiece = layer === "cardiac" && state.highlightCardiac && state.element;
     const height = close ? Math.max(span[1], cardiacPiece ? .12 : .20) : span[1];
     const width = Math.max(span[0], span[2]);
+    // Adapt region margin by structure height so tall structures (spine, femur) always zoom in closer than whole view.
+    const regionMargin = clamp(2.1 - Math.max(0, height - 0.55) * 0.34, 1.18, 2.1);
+    const margin = close && mode === "region" ? regionMargin : 1.12;
     // Include depth, so a long bone or a tibial plateau stays in view when rotated.
     const scale = 1.94 * zoom / (margin * Math.max(height, width / aspect, close ? width * .82 : 0, .08));
-    if (close && mode === "isolated") visible = focus;
+    if (close && mode === "isolated") {
+      visible = section.filter(range => isSelected(range, state, false) && (!side || range.side === side));
+    }
     let foreground;
     if (close && mode === "region") {
       const radius = 1.65 / scale * Math.max(1, aspect);
@@ -579,6 +671,7 @@
 
   const cardiacAccent = [1, .81, .30];
   const cardiacContext = [.24, .34, .40];
+  const mixColor = (a, b, t) => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t];
 
   function surfaceStyle(range, state, revealDetail) {
     const selected = isSelected(range, state) &&
@@ -597,6 +690,60 @@
       if (state.seeThrough) opacity = selected ? .64 : opacity * .72;
       else if (revealDetail && !selected) opacity = .46;
       return { color, opacity, highlighted: selected };
+    }
+    if (range.layer === "bone") {
+      const regions = window.NSCASpine?.REGIONS;
+      const inSpineFocus = spineGroupIds.has(state.active);
+      const nervesOn = (state.nerveMode || "all") !== "none";
+      if (range.isNerve) {
+        if (state.element) {
+          return {
+            color: selected ? [1.0, .93, .44] : mixColor(color, [.32, .42, .44], .62),
+            opacity: 1,
+            highlighted: selected
+          };
+        }
+        if (spineRegionIds.has(state.active)) {
+          const match = range.nerveRegion === state.active ||
+            (state.active === "cervical" && range.code === "SP_CORD") ||
+            ((state.active === "lumbar" || state.active === "sacrum") && range.code === "SP_CAUDA");
+          return {
+            color: match ? color : mixColor(color, [.30, .40, .42], .58),
+            opacity: 1,
+            highlighted: match
+          };
+        }
+        return { color, opacity: 1, highlighted: state.active === "spinalNerves" };
+      }
+
+      if (range.inSpine && regions && (inSpineFocus || nervesOn)) {
+        const regColor = regions[range.spineRegion]?.boneColor || color;
+        const isDisc = range.spineKind === "disc";
+        if (state.element) {
+          if (selected) {
+            color = mixColor(color, [1.0, .82, .30], .62);
+          } else {
+            color = isDisc ? mixColor(color, regColor, .18) : mixColor(color, regColor, .25);
+          }
+        } else if (state.active === "spine" || state.active === "spinalNerves") {
+          color = isDisc ? mixColor(color, regColor, .26) : mixColor(color, regColor, state.active === "spine" ? .58 : .36);
+        } else if (spineRegionIds.has(state.active)) {
+          color = selected
+            ? (isDisc ? mixColor(color, regColor, .42) : mixColor(color, regColor, .68))
+            : mixColor(color, [.56, .58, .54], .34);
+        } else if (state.active === "") {
+          color = isDisc ? color : mixColor(color, regColor, .30);
+        }
+      } else if (selected && state.mode !== "isolated") {
+        color = mixColor(color, [.98, .76, .35], .46);
+      }
+
+      if (state.canalSeeThrough && nervesOn) {
+        if (range.inSpine) opacity = selected && state.element ? .52 : (range.spineKind === "disc" ? .32 : .24);
+        else if (["skull", "pelvis", "ribs", "scapula"].includes(range.id)) opacity = .22;
+      }
+      const highlighted = selected && (!!state.element || spineRegionIds.has(state.active));
+      return { color, opacity, highlighted };
     }
     if (selected && state.mode !== "isolated" && (range.id !== "heart" || state.element)) {
       const strength = range.texture ? .34 : .46;
@@ -676,9 +823,29 @@
         sheen = 0.73 * pow(reflectance, 7.0) + 0.37 * pow(reflectance, 27.0);
       }
       if (uTissue.x < 0.0) {
-        float grain = 0.025*sin(vTexture.y) + 0.012*sin(vTexture.y*2.24);
-        light = (0.42 + 0.75*diffuse + bounce - edge*0.08)*(1.0-1.2*vTexture.x) + grain;
-        sheen = 1.15*pow(reflectance,12.0) + 0.68*pow(reflectance,46.0);
+        if (uTissue.x < -2.5) {
+          // Luminous 3D neural tissue: clear cylindrical form and fresnel rim on fine nerve trunks.
+          float rim = pow(1.0 - abs(normal.z), 1.75);
+          light = 0.56 + 0.58 * diffuse + 1.2 * bounce + 0.32 * rim;
+          sheen = 0.88 * pow(reflectance, 16.0);
+        } else if (uTissue.x < -1.5) {
+          // Cortical bone & fibrocartilage: inter-bone crevice AO, shaft-to-epiphysis tone, and disc rings.
+          float ao = 1.0 - 0.92 * vTexture.x;
+          if (vTexture.y < -5.0) {
+            float rings = 0.032 * sin(-vTexture.y);
+            light = (0.50 + 0.64 * diffuse + 1.15 * bounce + 0.14 * edge) * ao + rings;
+            sheen = 0.68 * pow(reflectance, 14.0);
+          } else {
+            float epiphysis = vTexture.y * vTexture.y;
+            float periosteum = 1.03 - 0.09 * epiphysis;
+            light = (0.45 + 0.72 * diffuse + 1.25 * bounce + 0.11 * edge) * ao * periosteum;
+            sheen = 0.52 * pow(reflectance, 15.0) + 0.34 * pow(reflectance, 44.0);
+          }
+        } else {
+          float grain = 0.025*sin(vTexture.y) + 0.012*sin(vTexture.y*2.24);
+          light = (0.42 + 0.75*diffuse + bounce - edge*0.08)*(1.0-1.2*vTexture.x) + grain;
+          sheen = 1.15*pow(reflectance,12.0) + 0.68*pow(reflectance,46.0);
+        }
       }
       if (uHighlight > 0.5) light = 0.47 + 0.49 * light + 0.25 * edge;
       vec3 surface = uColor * light + vec3(0.10, 0.078, 0.058) * sheen;
@@ -783,10 +950,42 @@
         gl.disableVertexAttribArray(atrial);
         gl.disableVertexAttribArray(ventricular);
       }
-      const translucent = state.seeThrough || !!frame.foreground;
+      const boneGlass = state.layer === "bone" && state.canalSeeThrough && (state.nerveMode || "all") !== "none";
+      const translucent = state.seeThrough || !!frame.foreground || boneGlass;
       if (!translucent) gl.uniform1f(opacity, 1);
-      if (!state.highlightCardiac) gl.uniform1f(highlight, 0);
-      for (const range of frame.visible) {
+      const useHighlight = state.highlightCardiac || state.layer === "bone";
+      if (!useHighlight) gl.uniform1f(highlight, 0);
+
+      let drawList = frame.visible;
+      let glassSplit = -1;
+      if (boneGlass) {
+        const solid = [], glass = [];
+        for (const r of frame.visible) {
+          const st = surfaceStyle(r, state, frame.foreground);
+          (st.opacity < 0.99 ? glass : solid).push(r);
+        }
+        // In pick mode draw translucent bone first, then clear depth so internal 3D nerves remain clickable;
+        // in visual mode draw opaque 3D spinal cord/nerves first, then blend translucent glass bone over them.
+        if (pick) {
+          drawList = [...glass, ...solid];
+          glassSplit = glass.length;
+        } else {
+          drawList = [...solid, ...glass];
+          glassSplit = solid.length;
+        }
+      }
+
+      for (let idx = 0; idx < drawList.length; idx++) {
+        const range = drawList[idx];
+        if (boneGlass && idx === glassSplit) {
+          if (pick) {
+            gl.clear(gl.DEPTH_BUFFER_BIT);
+          } else {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+          }
+        }
         if (range === frame.foreground) gl.clear(gl.DEPTH_BUFFER_BIT);
         if (pick) {
           const hit = range.number + 1;
@@ -795,13 +994,14 @@
           const style = surfaceStyle(range, state, frame.foreground);
           gl.uniform3fv(color, style.color);
           if (translucent) gl.uniform1f(opacity, style.opacity);
-          if (state.highlightCardiac) gl.uniform1f(highlight, Number(style.highlighted));
+          if (useHighlight) gl.uniform1f(highlight, Number(style.highlighted));
         }
         const texture = range.texture || 0;
         const footprint = texture && !derivatives
           ? 125 / Math.max(1, Math.max(range.max[0] - range.min[0], range.max[2] - range.min[2]) * scale * canvas.height / 2)
           : 0;
-        gl.uniform2f(tissue, cardiac ? -1 : texture, footprint);
+        const tissueMode = cardiac ? -1 : range.isNerve ? -3 : (range.layer === "bone" && geometry.atlas ? -2 : texture);
+        gl.uniform2f(tissue, tissueMode, footprint);
         if (cardiac) {
           gl.bindBuffer(gl.ARRAY_BUFFER, strokes);
           gl.vertexAttribPointer(atrial, 3, gl.FLOAT, false, 24, range.strokeOffset*4);
@@ -814,6 +1014,10 @@
           }
           gl.drawElements(gl.TRIANGLES, range.count, gl.UNSIGNED_SHORT, range.first * 2);
         } else gl.drawArrays(gl.TRIANGLES, range.first, range.count);
+      }
+      if (boneGlass && !pick) {
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
       }
       if (pick) gl.enable(gl.DITHER);
     }
@@ -876,7 +1080,8 @@
         last = null;
       }
       const frameState = [yaw, pitch, zoom, layer, active, preview, state.element, state.side, state.mode,
-        canvas.width, canvas.height, state.atrial, state.ventricular, state.seeThrough, state.highlightCardiac];
+        canvas.width, canvas.height, state.atrial, state.ventricular, state.seeThrough, state.highlightCardiac,
+        state.nerveMode, state.canalSeeThrough, state.spineLevel];
       if (last && frameState.every((value, index) => value === last[index])) {
         return;
       }
@@ -893,10 +1098,16 @@
       const sx = Math.sin(pitch);
       const center = frame.center;
       const strokes = layer === "cardiac" && geometry.strokes;
-      for (const range of frame.visible) {
+      const boneGlass = layer === "bone" && state.canalSeeThrough && (state.nerveMode || "all") !== "none";
+      const orderedRanges = boneGlass
+        ? [...frame.visible.filter(r => surfaceStyle(r, state, frame.foreground).opacity >= .99),
+           ...frame.visible.filter(r => surfaceStyle(r, state, frame.foreground).opacity < .99)]
+        : frame.visible;
+      for (const range of orderedRanges) {
         if (range === frame.foreground) depthData.fill(-Infinity);
         const { first, count, pointStart, pointEnd } = range;
         const { color: tone, opacity, highlighted } = surfaceStyle(range, state, frame.foreground);
+        const glassPass = boneGlass && opacity < .99;
         const texture = range.texture || 0;
         const identifier = range.number + 1;
         for (let i = pointStart; i < pointEnd; i += 6) {
@@ -933,6 +1144,21 @@
             const grain = .025*Math.sin(materials[i/3+1]);
             projected[i + 3] = (.43 + .75*diffuse - .08*edge**3)*(1-1.2*materials[i/3]) + grain;
             projected[i + 4] = 1.15*reflection**12 + .68*reflection**46;
+          } else if (range.isNerve) {
+            const bounce = .09 * Math.max(0, nx * sideLight[0] + ny * sideLight[1] + nz * sideLight[2]);
+            projected[i + 3] = .56 + .58 * diffuse + 1.2 * bounce + .32 * Math.max(0, edge) ** 1.75;
+            projected[i + 4] = .88 * reflection ** 16;
+          } else if (range.layer === "bone" && geometry.atlas) {
+            const bounce = .09 * Math.max(0, nx * sideLight[0] + ny * sideLight[1] + nz * sideLight[2]);
+            const ao = 1 - .92 * materials[i / 3];
+            const m1 = materials[i / 3 + 1];
+            if (m1 < -5) {
+              projected[i + 3] = (.50 + .64 * diffuse + 1.15 * bounce + .14 * edge ** 3) * ao + .032 * Math.sin(-m1);
+              projected[i + 4] = .68 * reflection ** 14;
+            } else {
+              projected[i + 3] = (.45 + .72 * diffuse + 1.25 * bounce + .11 * edge ** 3) * ao * (1.03 - .09 * m1 * m1);
+              projected[i + 4] = .52 * reflection ** 15 + .34 * reflection ** 44;
+            }
           } else {
             projected[i + 3] = .49 + .65 * diffuse + .08 * edge ** 3;
             projected[i + 4] = reflection ** 16;
@@ -993,13 +1219,29 @@
                 light += (.55 + .45 * belly) * (fiber * band + fine);
               }
               const shine = a * projected[firstPoint + 4] + b * projected[secondPoint + 4] + c * projected[thirdPoint + 4];
-              depthData[index] = depth;
-              hitData[index] = identifier;
-              pixels[index * 4] = (tone[0] * light + .10 * shine) * 255;
-              pixels[index * 4 + 1] = (tone[1] * light + .078 * shine) * 255;
-              pixels[index * 4 + 2] = (tone[2] * light + .058 * shine) * 255;
-              pixels[index * 4 + 3] = opacity === 1 ? 255 :
-                255 * (a * projected[firstPoint + 5] + b * projected[secondPoint + 5] + c * projected[thirdPoint + 5]);
+              const sr = Math.min(255, (tone[0] * light + .10 * shine) * 255);
+              const sg = Math.min(255, (tone[1] * light + .078 * shine) * 255);
+              const sb = Math.min(255, (tone[2] * light + .058 * shine) * 255);
+              if (glassPass) {
+                const sa = clamp(a * projected[firstPoint + 5] + b * projected[secondPoint + 5] + c * projected[thirdPoint + 5], 0, 1);
+                const da = pixels[index * 4 + 3] / 255;
+                const outA = sa + da * (1 - sa);
+                if (outA > 0.001) {
+                  pixels[index * 4] = (sr * sa + pixels[index * 4] * da * (1 - sa)) / outA;
+                  pixels[index * 4 + 1] = (sg * sa + pixels[index * 4 + 1] * da * (1 - sa)) / outA;
+                  pixels[index * 4 + 2] = (sb * sa + pixels[index * 4 + 2] * da * (1 - sa)) / outA;
+                  pixels[index * 4 + 3] = outA * 255;
+                }
+                if (!hitData[index]) hitData[index] = identifier;
+              } else {
+                depthData[index] = depth;
+                hitData[index] = identifier;
+                pixels[index * 4] = sr;
+                pixels[index * 4 + 1] = sg;
+                pixels[index * 4 + 2] = sb;
+                pixels[index * 4 + 3] = opacity === 1 ? 255 :
+                  255 * (a * projected[firstPoint + 5] + b * projected[secondPoint + 5] + c * projected[thirdPoint + 5]);
+              }
             }
           }
         }
@@ -1052,7 +1294,8 @@
     muscle: ["neck", "shoulder", "cuff", "chest", "serratus", "back", "biceps", "triceps", "forearm",
       "intrinsicHand", "core", "spine", "hip", "deepHip", "adductors", "sartorius", "quadriceps",
       "hamstrings", "popliteus", "calf", "shin", "intrinsicFoot"],
-    bone: ["skull", "spine", "ribs", "scapula", "humerus", "radius", "hand", "pelvis", "femur", "knee", "tibia", "foot"],
+    bone: ["spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "skull", "ribs",
+      "scapula", "humerus", "radius", "hand", "pelvis", "femur", "knee", "tibia", "foot"],
     cardiac: ["heart", "atria", "aorta", "pulmonary", "caval", "coronary", "cardiacVeins"]
   };
   const localNames = {
@@ -1096,7 +1339,9 @@
   };
 
   function elementName(range) {
-    const n = range.name.toLowerCase().replace(/\b(left|right)\s*/g, "").trim();
+    if (range.cnName) return range.cnName;
+    const raw = range.name.toLowerCase().trim();
+    const n = raw.replace(/\b(left|right)\s*/g, "").replace(/\s+/g, " ").trim();
     let name = localNames[n];
     const ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
     const numbered = n.match(/^(\w+) (rib|costal cartilage|metacarpal bone|metatarsal bone|cervical vertebra|thoracic vertebra|lumbar vertebra)$/);
@@ -1106,11 +1351,36 @@
         "cervical vertebra":"颈椎", "thoracic vertebra":"胸椎", "lumbar vertebra":"腰椎"}[numbered[2]];
       if (number) name = "第 " + number + " " + noun;
     }
+    if (!name) {
+      const phalanx = n.match(/^(proximal|middle|distal) phalanx of (thumb|index finger|middle finger|ring finger|little finger|big toe|second toe|third toe|fourth toe|little toe)$/);
+      if (phalanx) {
+        const seg = { proximal: "近节", middle: "中节", distal: "远节" }[phalanx[1]];
+        const digit = {
+          thumb: "拇指指骨", "index finger": "食指指骨", "middle finger": "中指指骨",
+          "ring finger": "环指指骨", "little finger": "小指指骨",
+          "big toe": "踇趾趾骨", "second toe": "第 2 趾趾骨", "third toe": "第 3 趾趾骨",
+          "fourth toe": "第 4 趾趾骨", "little toe": "小趾趾骨"
+        }[phalanx[2]];
+        name = digit.slice(0, -2) + seg + digit.slice(-2);
+      } else if (n === "sesamoid bone of foot") {
+        name = "足籽骨";
+      } else {
+        const tooth = n.match(/^(upper|lower) (?:(first|second|third) )?(?:(central|lateral) )?secondary (incisor|canine|premolar|molar) tooth$/);
+        if (tooth) {
+          const jaw = tooth[1] === "upper" ? "上颌" : "下颌";
+          const ord = { first: "第一", second: "第二", third: "第三" }[tooth[2]] || "";
+          const pos = { central: "中", lateral: "侧" }[tooth[3]] || "";
+          const kind = { incisor: "切牙", canine: "尖牙", premolar: "前磨牙", molar: "磨牙" }[tooth[4]];
+          name = jaw + ord + pos + kind;
+        }
+      }
+    }
     return name ? (range.side === "left" ? "左" : range.side === "right" ? "右" : "") + name : range.name;
   }
 
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-  const reverse = new Set(["back", "spine", "triceps", "hip", "hamstrings", "calf", "cardiacVeins"]);
+  const reverse = new Set(["back", "spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "triceps", "hip", "hamstrings", "calf", "cardiacVeins"]);
+  const spineAngles = { spine: Math.PI - .34, cervical: Math.PI - .38, thoracic: Math.PI - .38, lumbar: Math.PI - .38, sacrum: Math.PI - .32, spinalNerves: Math.PI - .48 };
 
   function mount(container, { focus, compact = false } = {}) {
     geometry ??= readAtlas();
@@ -1126,7 +1396,10 @@
       side: "",
       mode: compact && initialId && initialLayer !== "cardiac" ? "region" : "whole",
       highlightCardiac: false,
-      yaw: reverse.has(initialId) ? Math.PI - .17 : -.17,
+      nerveMode: "all",
+      canalSeeThrough: initialId === "spinalNerves",
+      spineLevel: "",
+      yaw: spineAngles[initialId] ?? (reverse.has(initialId) ? Math.PI - .17 : -.17),
       pitch: 0,
       zoom: 1
     };
@@ -1185,14 +1458,26 @@
     const study = container.querySelector(".na-study");
     const elementSelect = container.querySelector("[data-na-element]");
     function showElements() {
-      const pieces = layerRanges(state.layer).filter(range => range.id === state.active && range.code);
+      let pieces;
+      if (state.layer === "bone" && state.active === "spine") {
+        pieces = layerRanges("bone").filter(r => r.inSpine && r.code);
+      } else if (state.layer === "bone" && spineRegionIds.has(state.active)) {
+        pieces = layerRanges("bone").filter(r => r.code && (r.id === state.active || (r.isNerve && r.nerveRegion === state.active)));
+      } else {
+        pieces = layerRanges(state.layer).filter(range => range.id === state.active && range.code);
+      }
       elementSelect.replaceChildren(new Option("整组结构", ""));
       const sides = [...new Set(pieces.map(range => range.side).filter(Boolean))];
       if (sides.length === 2 && state.layer !== "cardiac") {
         elementSelect.add(new Option("整组 · 右侧", "side:right"));
         elementSelect.add(new Option("整组 · 左侧", "side:left"));
       }
-      for (const range of pieces.sort((a, b) => elementName(a).localeCompare(elementName(b), "zh-Hans"))) {
+      const sorted = pieces.slice().sort((a, b) => {
+        if (a.isNerve !== b.isNerve) return a.isNerve ? 1 : -1;
+        if (a.spineOrder != null && b.spineOrder != null) return a.spineOrder - b.spineOrder;
+        return elementName(a).localeCompare(elementName(b), "zh-Hans");
+      });
+      for (const range of sorted) {
         const label = elementName(range);
         elementSelect.add(new Option(label, range.code));
       }
@@ -1209,9 +1494,17 @@
     const heartbeat = view && geometry.strokes
       ? window.NSCACardiac.mount(root, state, draw, framing, updateDetails, view.paced)
       : null;
+    const spineView = view && window.NSCASpine
+      ? window.NSCASpine.mount(root, geometry, state, {
+          draw,
+          framing,
+          choose: (id, opts) => choose(id, opts)
+        })
+      : null;
 
     function draw() {
       heartbeat?.updateOverlay();
+      spineView?.updateOverlay();
       const facing = Math.cos(state.yaw);
       const direction = facing > .73 ? "前侧" : facing < -.73 ? "后侧" : Math.sin(state.yaw) > 0 ? "右侧" : "左侧";
       orientation.textContent = direction;
@@ -1226,14 +1519,15 @@
       study.querySelectorAll("[data-na-mode]").forEach(button => {
         button.setAttribute("aria-pressed", button.dataset.naMode === state.mode);
       });
-      const [heading, detail] = structures[state.active] || {
+      const [heading, detail] = structureCopy(state.active, state.layer) || {
         muscle: ["选择一个肌群", "先找出肌群跨过的关节，再联系它在常见训练动作中的功能。"],
-        bone: ["选择一个骨骼结构", "观察相邻骨骼如何组成关节，再判断骨骼在对应动作中的运动方向。"],
+        bone: ["选择脊柱节段、脊神经或骨骼", "可按颈椎、胸椎、腰椎、骶尾段查看椎骨与 31 对脊神经分布，或点选任意骨骼观察关节构成。"],
         cardiac: ["选择心脏或大血管", "沿着心房、心室和大血管的连接，追踪体循环与肺循环的血流方向。"]
       }[state.layer];
-      title.textContent = selected ? elementName(selected) : heading;
+      const specificNote = selected && spineView?.levelNote(selected);
+      title.textContent = specificNote ? specificNote[0] : (selected ? elementName(selected) : heading);
       if (selected) label.textContent = heading + (selected.name === elementName(selected) ? "" : " / " + selected.name);
-      description.textContent = detail;
+      description.textContent = specificNote ? specificNote[1] : detail;
       container.querySelectorAll("[data-na-layer]").forEach(button => {
         button.setAttribute("aria-pressed", button.dataset.naLayer === state.layer);
       });
@@ -1247,7 +1541,7 @@
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.naPart = id;
-        button.textContent = structures[id][0];
+        button.textContent = structureCopy(id, state.layer)[0];
         return button;
       }));
     }
@@ -1256,15 +1550,20 @@
       heartbeat?.pause();
       state.active = id;
       state.element = piece?.code || "";
+      state.spineLevel = piece?.level || "";
       state.side = "";
       state.zoom = 1;
       if (piece && piece.layer !== state.layer) {
         state.layer = piece.layer;
         showParts();
       }
+      if (state.layer === "bone" && id === "spinalNerves" && !piece) {
+        if (state.nerveMode === "none") state.nerveMode = "all";
+        state.canalSeeThrough = true;
+      }
       state.highlightCardiac = state.layer === "cardiac" && highlight;
       if (faceStructure) {
-        state.yaw = reverse.has(id) ? Math.PI - .17 : -.17;
+        state.yaw = (state.layer === "bone" && spineAngles[id]) ?? (reverse.has(id) ? Math.PI - .17 : -.17);
         state.pitch = 0;
       }
       showElements();
@@ -1287,6 +1586,10 @@
       const value = elementSelect.value;
       state.side = value.startsWith("side:") ? value.slice(5) : "";
       state.element = state.side ? "" : value;
+      const picked = state.element && geometry.ranges.find(r => r.code === state.element);
+      state.spineLevel = picked?.level || "";
+      if (picked?.isNerve && state.nerveMode === "none") state.nerveMode = "all";
+      if (picked && (picked.code === "SP_CORD" || picked.code === "SP_CAUDA")) state.canalSeeThrough = true;
       state.highlightCardiac = state.layer === "cardiac";
       state.zoom = 1;
       if (value && state.mode === "whole") state.mode = "region";
@@ -1312,7 +1615,7 @@
       state.zoom = 1;
       state.pitch = 0;
       showParts();
-      choose(state.layer === "cardiac" ? "heart" : "", { faceStructure: true, highlight: false });
+      choose(state.layer === "cardiac" ? "heart" : state.layer === "bone" ? "spine" : "", { faceStructure: true, highlight: false });
     });
     parts.addEventListener("click", event => {
       const button = event.target.closest("[data-na-part]");
@@ -1412,6 +1715,7 @@
     return () => {
       stopResize?.();
       heartbeat?.dispose();
+      spineView?.dispose();
       view?.dispose();
       container.replaceChildren();
     };

@@ -529,3 +529,180 @@
   .beat-explanation { font-size:.82rem }
   .beat-legend { font-size:.68rem; gap:3px 8px }
 }
+
+.na-bone {
+  grid-template-areas: "bone panel" "spinedeck panel";
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.na-bone .na-panel { grid-area: panel; }
+.na-bone .na-stage {
+  grid-area: bone;
+  min-height: clamp(460px, 56vh, 610px);
+}
+.na-bone .na-spine-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.na-spine-marks[hidden], .spine-legend[hidden], .spine-deck[hidden] { display: none; }
+.spine-legend {
+  position: absolute;
+  z-index: 2;
+  top: 48px;
+  left: 1.15rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0a1e18c4;
+  border: 1px solid #5c816f52;
+  color: #d7eae0;
+  font-size: .73rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+.spine-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.spine-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.spine-legend [data-seg=cervical] i { background: #6fd4ff; box-shadow: 0 0 6px #6fd4ff99; }
+.spine-legend [data-seg=thoracic] i { background: #6ce5a8; box-shadow: 0 0 6px #6ce5a899; }
+.spine-legend [data-seg=lumbar] i { background: #ffc95c; box-shadow: 0 0 6px #ffc95c99; }
+.spine-legend [data-seg=sacrum] i { background: #ff9385; box-shadow: 0 0 6px #ff938599; }
+
+.spine-deck {
+  grid-area: spinedeck;
+  min-width: 0;
+  background: #122820;
+  color: #e6f2ec;
+  border-top: 1px solid #355849;
+  padding: 14px clamp(12px, 1.5vw, 20px) 16px;
+  display: grid;
+  gap: 10px;
+}
+.spine-controls, .spine-nerve-modes, .spine-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.spine-controls { justify-content: space-between; }
+.spine-nerve-modes button, .spine-toggles button {
+  color: #cce0d5;
+  border-color: #426958;
+  padding: 5px 9px;
+  font-size: .8rem;
+}
+.spine-nerve-modes button[aria-pressed=true] {
+  color: #162a0b;
+  background: #dbf578;
+  border-color: #dbf578;
+}
+.spine-toggles .spine-toggle { border-style: dashed; }
+.spine-toggles .spine-toggle[aria-pressed=true] {
+  border-style: solid;
+  border-color: #dff789;
+  color: #eaf9bf;
+  background: #284128;
+}
+.spine-toggles .spine-toggle:disabled { opacity: .42; cursor: default; }
+
+.spine-segments {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.spine-segments button {
+  --seg: #dff789;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 8px;
+  background: #173329;
+  border: 1px solid #355749;
+  border-bottom: 3px solid color-mix(in srgb, var(--seg) 55%, #2a483c);
+  border-radius: 7px;
+  color: #d6e7dd;
+  text-align: left;
+}
+.spine-segments button span {
+  font-size: .71rem;
+  font-weight: 500;
+  color: #9ab8a9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.spine-segments [data-seg-btn=cervical] { --seg: #6fd4ff; }
+.spine-segments [data-seg-btn=thoracic] { --seg: #6ce5a8; }
+.spine-segments [data-seg-btn=lumbar] { --seg: #ffc95c; }
+.spine-segments [data-seg-btn=sacrum] { --seg: #ff9385; }
+.spine-segments button[aria-pressed=true] {
+  border-color: var(--seg);
+  color: #f6fceb;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--seg) 22%, #19362b), #1b3a2e);
+}
+.spine-segments button[aria-pressed=true] span { color: var(--seg); }
+
+.spine-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.spine-levels button {
+  padding: 3px 8px;
+  font-size: .76rem;
+  font-weight: 600;
+  border-radius: 999px;
+  color: #c9ddd2;
+  background: #183329;
+  border-color: #395c4d;
+}
+.spine-levels button:hover { background: #23473a; }
+.spine-levels button[aria-pressed=true] {
+  color: #182b0c;
+  background: #dff789;
+  border-color: #dff789;
+}
+
+.spine-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.spine-card {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0e211a;
+  border: 1px solid #2e4e40;
+}
+.spine-card-eyebrow {
+  display: block;
+  margin-bottom: 3px;
+  font-size: .74rem;
+  font-weight: 700;
+  color: #dff789;
+}
+.spine-card p {
+  margin: 0;
+  font-size: .8rem;
+  line-height: 1.54;
+  color: #d7e8df;
+}
+
+@media (max-width: 920px) {
+  .spine-segments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .spine-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .na-bone { grid-template-areas: "bone" "spinedeck" "panel"; grid-template-rows: auto auto auto; }
+  .na-bone .na-stage { min-height: clamp(370px, 96vw, 470px); }
+}
+@media (max-width: 420px) {
+  .spine-segments { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .spine-legend { font-size: .67rem; gap: 3px 8px; }
+}
