@@ -152,7 +152,7 @@
     </article>`;
   }
 
-  function bind(chapter, root) {
+  function bind(chapter, root, concept) {
     const unbind = bindCompanion(chapter,root);
     const nav = root.querySelector('.lesson-nav');
     const items = Array.from(nav.querySelectorAll('[data-jump]'));
@@ -195,7 +195,13 @@
     size.observe(nav);
     window.addEventListener('scroll',queue,{passive:true});
     show(0);
+    const target = concept && document.getElementById('concept-' + concept);
+    const jumpFrame = target && requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+      window.scrollBy(0, target.getBoundingClientRect().top - clearance() - 8);
+    });
     return ()=>{
+      if (jumpFrame) cancelAnimationFrame(jumpFrame);
       size.disconnect();window.removeEventListener('scroll',queue);
       document.documentElement.style.scrollPaddingTop='';
       cancelAnimationFrame(frame);unbind?.();

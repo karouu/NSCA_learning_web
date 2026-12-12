@@ -47,15 +47,20 @@
     return [...supplemental, ...original];
   }
 
-  function mixIndices(n, seedText) {
+  function shuffledIndices(n, seed) {
     const indices = Array.from({length:n}, (_,i) => i);
-    let seed = 2166136261;
-    for (const ch of seedText) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
     for (let i = n-1; i>0; i--) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       const j = seed % (i+1);
       [indices[i], indices[j]] = [indices[j], indices[i]];
     }
+    return indices;
+  }
+
+  function mixIndices(n, seedText) {
+    let seed = 2166136261;
+    for (const ch of seedText) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const indices = shuffledIndices(n, seed);
     if (n > 1 && indices.every((x,i) => x === i)) indices.push(indices.shift());
     return indices;
   }
@@ -213,7 +218,9 @@
       return `<p class="pr-instruction">为每条记录选择对应项，每项使用一次。</p><div class="pr-pairs">
         ${meta.pairs.map(([label],i)=>`<label><span>${escape(label)}</span><select data-pair="${i}"><option value="">选择对应项</option>${optionsHtml}</select></label>`).join('')}</div>`;
     }
-    const displayOrder=params.optionOrder || options.map((_,i)=>i);
+    const displayOrder = params.optionOrder || (params.optionSeed === undefined
+      ? options.map((_, i) => i)
+      : shuffledIndices(options.length, params.optionSeed));
     return `<div class="pr-choices" role="radiogroup" aria-labelledby="${uid}-stem">${displayOrder.map((i,at)=>{
       const selected=params.answered && params.choice===i;
       const state=params.answered && i===correct?' pr-is-correct':selected?' pr-is-wrong':'';

@@ -34,7 +34,9 @@ nsca-study/
 ├── serve.py                 本地 HTTP 服务和教材 PDF 路由
 ├── start.command            macOS 启动脚本
 └── dist/
-    ├── index.html、app.js   页面入口、路由和学习状态
+    ├── index.html、app.js   页面入口、路由和页面切换时的资源清理
+    ├── study-progress.js    学习记录的读取与保存、测验进度、计分和错题
+    ├── quiz-pages.js        测验列表、答题流程、成绩页和错题本
     ├── chapter-layouts.js   章节布局
     ├── chapter-views.js     章节互动图解
     ├── anatomy.js           3D 人体查看器

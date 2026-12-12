@@ -32,13 +32,15 @@
   <script defer src="science-motion.js"></script>
   <script defer src="movement-scenes.js?v=26b"></script>
   <script defer src="motion.js?v=26b"></script>
-  <script defer src="practice.js?v=26c"></script>
+  <script defer src="practice.js?v=1.4.2"></script>
+  <script defer src="study-progress.js?v=1.4.2"></script>
+  <script defer src="quiz-pages.js?v=1.4.2"></script>
   <script defer src="chapter-views.js?v=26b"></script>
   <script defer src="science-views.js?v=26b"></script>
-  <script defer src="chapter-layouts.js?v=26c"></script>
+  <script defer src="chapter-layouts.js?v=1.4.2"></script>
   <script defer src="video-player.js"></script>
   <script defer src="sources.js?v=1.3.0"></script>
-  <script defer src="app.js?v=1.3.0"></script>
+  <script defer src="app.js?v=1.4.2"></script>
   <script defer src="site-shell.js?v=1.3.0"></script>
 </head>
 <body>
@@ -90,6 +92,13 @@
     <div class="dialog-head"><h2 id="version-dialog-title">更新记录 · Changelog</h2><form method="dialog"><button class="close" aria-label="关闭版本历史">×</button></form></div>
     <!-- 每次修改网站后在顶部补记版本、日期和改动。侧栏读取第一条记录。 -->
     <ol class="version-history">
+      <li>
+        <div class="version-history-meta"><h3>v1.4.2</h3><time datetime="2026-12-12">2026-12-12</time></div>
+        <ul>
+          <li>改进测验续做和错题本。读取旧记录时跳过失效的题号，保留有效作答。</li>
+          <li>修复点击「跳到主要内容」时意外返回首页的问题。</li>
+        </ul>
+      </li>
       <li>
         <div class="version-history-meta"><h3>v1.4.1</h3><time datetime="2026-12-11">2026-12-11</time></div>
         <ul>
