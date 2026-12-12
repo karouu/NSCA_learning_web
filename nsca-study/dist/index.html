@@ -9,7 +9,7 @@
   <title>训练学研习室 · NSCA-CPT 第三版</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="video-player.css">
-  <link rel="stylesheet" href="anatomy.css?v=1.4.1">
+  <link rel="stylesheet" href="anatomy.css?v=1.5.0">
   <link rel="stylesheet" href="chapter-views.css?v=26c">
   <link rel="stylesheet" href="practice.css?v=26c">
   <link rel="stylesheet" href="science-views.css?v=26b">
@@ -28,7 +28,8 @@
   <script defer src="data/quiz-f.js"></script>
   <script defer src="data/practice-items.js?v=26b"></script>
   <script defer src="cardiac.js?v=1.4.0"></script>
-  <script defer src="anatomy.js?v=1.4.1"></script>
+  <script defer src="spine.js?v=1.5.0"></script>
+  <script defer src="anatomy.js?v=1.5.0"></script>
   <script defer src="science-motion.js"></script>
   <script defer src="movement-scenes.js?v=26b"></script>
   <script defer src="motion.js?v=26b"></script>
@@ -41,7 +42,8 @@
   <script defer src="video-player.js"></script>
   <script defer src="sources.js?v=1.3.0"></script>
   <script defer src="app.js?v=1.4.2"></script>
-  <script defer src="site-shell.js?v=1.3.0"></script>
+  <script defer src="data/changelog.js?v=1.5.0"></script>
+  <script defer src="site-shell.js?v=1.5.0"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
@@ -90,73 +92,8 @@
   </div></dialog>
   <dialog id="version-dialog" aria-labelledby="version-dialog-title"><div class="dialog-wrap">
     <div class="dialog-head"><h2 id="version-dialog-title">更新记录 · Changelog</h2><form method="dialog"><button class="close" aria-label="关闭版本历史">×</button></form></div>
-    <!-- 每次修改网站后在顶部补记版本、日期和改动。侧栏读取第一条记录。 -->
-    <ol class="version-history">
-      <li>
-        <div class="version-history-meta"><h3>v1.4.2</h3><time datetime="2026-12-12">2026-12-12</time></div>
-        <ul>
-          <li>改进测验续做和错题本。读取旧记录时跳过失效的题号，保留有效作答。</li>
-          <li>修复点击「跳到主要内容」时意外返回首页的问题。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.4.1</h3><time datetime="2026-12-11">2026-12-11</time></div>
-        <ul>
-          <li>点选 3D 心脏结构时，选中部位以金色高亮，周围组织变暗，仍可查看血流。</li>
-          <li>局部放大时可透视被遮挡的细小血管。选择心静脉与冠状窦时自动切到背面。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.4.0</h3><time datetime="2026-12-10">2026-12-10</time></div>
-        <ul>
-          <li>改进 3D 心脏演示中的血流和瓣膜动画。</li>
-          <li>优化心搏播放和心动阶段的交互。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.3.2</h3><time datetime="2026-12-04">2026-12-04</time></div>
-        <ul>
-          <li>播放心搏时，心壁和血管壁变为半透明，显示经过心腔和大血管的血流。</li>
-          <li>暂停、查看心动阶段或转动模型时恢复实体外观。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.3.1</h3><time datetime="2026-12-04">2026-12-04</time></div>
-        <ul>
-          <li>用红蓝两色的流动血液演示泵血方向，移除模型上的标注和箭头。</li>
-          <li>心搏演示增加五档速度，每搏可放慢至 12 秒。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.3.0</h3><time datetime="2026-12-03">2026-12-03</time></div>
-        <ul>
-          <li>心脏模型增加搏动和左右心血流箭头，可慢放、暂停或逐阶段观察。</li>
-          <li>重新排列导航，把搜索、章节测验和错题本放到右侧。</li>
-          <li>在顶部加入学习内容索引，可按章定位知识点、教材页码和原图，查阅引用与延伸阅读。</li>
-          <li>在教材目录底部显示版本与日期，点击查看更新记录。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.2.0</h3><time datetime="2026-12-03">2026-12-03</time></div>
-        <ul>
-          <li>调整肌束纹理、相邻肌肉的配色与表面光照。</li>
-          <li>把测验入口移到顶栏，并将各章的教材原图放在对应讲解旁。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.1.0</h3><time datetime="2026-12-03">2026-12-03</time></div>
-        <ul>
-          <li>按主题重新编排各章，调整教材图表、人体模型和动态讲解的位置。</li>
-          <li>引入 BodyParts3D 解剖图谱。新增 52 道题，支持动作观察、配对、排序等题型。视频弹窗支持切换 YouTube 嵌入和自备的本地视频。</li>
-        </ul>
-      </li>
-      <li>
-        <div class="version-history-meta"><h3>v1.0.0</h3><time datetime="2026-12-02">2026-12-02</time></div>
-        <ul>
-          <li>首次提供教材 26 章的图表、动态讲解、3D 人体、原创练习和章节视频库。</li>
-        </ul>
-      </li>
-    </ol>
+    <!-- 更新记录维护于 CHANGELOG.md 与 dist/data/changelog.js，由 site-shell.js 渲染。 -->
+    <ol class="version-history"></ol>
     <p class="version-history-note">早期版本根据已有更新记录补记。</p>
   </div></dialog>
 
