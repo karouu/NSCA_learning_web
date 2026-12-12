@@ -10,9 +10,9 @@ function parseMarkdownChangelog(markdown) {
   let current = null;
   for (const rawLine of markdown.split(/\r?\n/)) {
     const line = rawLine.trim();
-    const heading = line.match(/^## \[(v\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$/);
+    const heading = line.match(/^## \[(v\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2}) · by (\S+)$/);
     if (heading) {
-      current = { version: heading[1], date: heading[2], changes: [] };
+      current = { version: heading[1], date: heading[2], branch: heading[3], changes: [] };
       entries.push(current);
       continue;
     }
@@ -23,7 +23,7 @@ function parseMarkdownChangelog(markdown) {
   return entries;
 }
 
-test('CHANGELOG.md and dist/data/changelog.js contain identical release records', () => {
+test('CHANGELOG.md and dist/data/changelog.js contain identical release and branch records', () => {
   const markdown = fs.readFileSync(path.join(projectRoot, 'CHANGELOG.md'), 'utf8');
   const mdEntries = parseMarkdownChangelog(markdown);
 
@@ -33,4 +33,5 @@ test('CHANGELOG.md and dist/data/changelog.js contain identical release records'
   assert.ok(mdEntries.length >= 10);
   assert.deepEqual(win.NSCAChangelog, mdEntries);
   assert.equal(mdEntries[0].version, 'v1.5.0');
+  assert.equal(mdEntries[0].branch, 'MadeWithOpus55');
 });

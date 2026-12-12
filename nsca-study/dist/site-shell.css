@@ -154,8 +154,22 @@
 }
 
 .version-history-meta h3 {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .45rem;
   font-size: 1rem;
   letter-spacing: 0;
+}
+
+.version-branch {
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  background: #e9efe2;
+  border: 1px solid #cedbc5;
+  color: #355441;
+  font-size: .75rem;
+  font-weight: 600;
 }
 
 .version-history-meta time,

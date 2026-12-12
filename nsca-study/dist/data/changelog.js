@@ -1,17 +1,20 @@
-// 每次修改网站后在顶部补记版本、日期和改动，并同步更新项目根目录下的 CHANGELOG.md。
+// 每次修改网站后在顶部补记版本、日期、分支和改动，并同步更新项目根目录下的 CHANGELOG.md。
 window.NSCAChangelog = [
   {
     version: "v1.5.0",
     date: "2026-12-12",
+    branch: "MadeWithOpus55",
     changes: [
       "优化 3D 骨骼与软骨表面着色，补充骨缝隙遮蔽与椎间盘纤维环质感，完善全身骨骼中文标注。",
       "细化颈椎（C1–C7）、胸椎（T1–T12）、腰椎（L1–L5）和骶尾段结构，支持按节段与单节椎骨定位观察。",
-      "新增三维脊髓、马尾、31 对脊神经根与颈丛、臂丛、肋间神经、腰丛、骶丛（坐骨神经）分布及椎管透视模式。"
+      "新增三维脊髓、马尾、31 对脊神经根与颈丛、臂丛、肋间神经、腰丛、骶丛（坐骨神经）分布及椎管透视模式。",
+      "拆分独立的 `CHANGELOG.md` 与 `dist/data/changelog.js` 更新记录文件，并补充一致性校验测试。"
     ]
   },
   {
     version: "v1.4.2",
     date: "2026-12-12",
+    branch: "MadeWithGPT-62Sol",
     changes: [
       "改进测验续做和错题本。读取旧记录时跳过失效的题号，保留有效作答。",
       "修复点击「跳到主要内容」时意外返回首页的问题。"
@@ -20,6 +23,7 @@ window.NSCAChangelog = [
   {
     version: "v1.4.1",
     date: "2026-12-11",
+    branch: "MadeWithGPT-62Sol",
     changes: [
       "点选 3D 心脏结构时，选中部位以金色高亮，周围组织变暗，仍可查看血流。",
       "局部放大时可透视被遮挡的细小血管。选择心静脉与冠状窦时自动切到背面。"
@@ -28,6 +32,7 @@ window.NSCAChangelog = [
   {
     version: "v1.4.0",
     date: "2026-12-10",
+    branch: "MadeWithOpus55",
     changes: [
       "改进 3D 心脏演示中的血流和瓣膜动画。",
       "优化心搏播放和心动阶段的交互。"
@@ -36,6 +41,7 @@ window.NSCAChangelog = [
   {
     version: "v1.3.2",
     date: "2026-12-04",
+    branch: "main",
     changes: [
       "播放心搏时，心壁和血管壁变为半透明，显示经过心腔和大血管的血流。",
       "暂停、查看心动阶段或转动模型时恢复实体外观。"
@@ -44,6 +50,7 @@ window.NSCAChangelog = [
   {
     version: "v1.3.1",
     date: "2026-12-04",
+    branch: "main",
     changes: [
       "用红蓝两色的流动血液演示泵血方向，移除模型上的标注和箭头。",
       "心搏演示增加五档速度，每搏可放慢至 12 秒。"
@@ -52,6 +59,7 @@ window.NSCAChangelog = [
   {
     version: "v1.3.0",
     date: "2026-12-03",
+    branch: "main",
     changes: [
       "心脏模型增加搏动和左右心血流箭头，可慢放、暂停或逐阶段观察。",
       "重新排列导航，把搜索、章节测验和错题本放到右侧。",
@@ -62,6 +70,7 @@ window.NSCAChangelog = [
   {
     version: "v1.2.0",
     date: "2026-12-03",
+    branch: "main",
     changes: [
       "调整肌束纹理、相邻肌肉的配色与表面光照。",
       "把测验入口移到顶栏，并将各章的教材原图放在对应讲解旁。"
@@ -70,6 +79,7 @@ window.NSCAChangelog = [
   {
     version: "v1.1.0",
     date: "2026-12-03",
+    branch: "main",
     changes: [
       "按主题重新编排各章，调整教材图表、人体模型和动态讲解的位置。",
       "引入 BodyParts3D 解剖图谱。新增 52 道题，支持动作观察、配对、排序等题型。视频弹窗支持切换 YouTube 嵌入和自备的本地视频。"
@@ -78,6 +88,7 @@ window.NSCAChangelog = [
   {
     version: "v1.0.0",
     date: "2026-12-02",
+    branch: "main",
     changes: [
       "首次提供教材 26 章的图表、动态讲解、3D 人体、原创练习和章节视频库。"
     ]

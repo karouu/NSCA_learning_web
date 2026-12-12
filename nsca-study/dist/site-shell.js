@@ -10,6 +10,12 @@
       meta.className = "version-history-meta";
       const heading = document.createElement("h3");
       heading.textContent = entry.version;
+      if (entry.branch) {
+        const badge = document.createElement("span");
+        badge.className = "version-branch";
+        badge.textContent = `by ${entry.branch}`;
+        heading.append(" ", badge);
+      }
       const time = document.createElement("time");
       time.dateTime = entry.date;
       time.textContent = entry.date;
@@ -28,9 +34,12 @@
 
   const latest = history.querySelector(".version-history-meta");
   if (!latest) return;
+  const latestVersion = Array.isArray(entries) && entries[0]?.version
+    ? entries[0].version
+    : latest.querySelector("h3").firstChild?.textContent?.trim();
   for (const trigger of document.querySelectorAll("[data-version-history]")) {
     const number = document.createElement("strong");
-    number.textContent = latest.querySelector("h3").textContent;
+    number.textContent = latestVersion;
     trigger.append(number, latest.querySelector("time").cloneNode(true));
     trigger.addEventListener("click", () => history.showModal());
   }
