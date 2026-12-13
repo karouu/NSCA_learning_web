@@ -30,8 +30,8 @@ test('CHANGELOG.md and dist/data/changelog.js contain identical release and bran
   const win = {};
   new Function('window', fs.readFileSync(path.join(projectRoot, 'dist', 'data', 'changelog.js'), 'utf8'))(win);
 
-  assert.ok(mdEntries.length >= 10);
+  assert.ok(mdEntries.length >= 11);
   assert.deepEqual(win.NSCAChangelog, mdEntries);
-  assert.equal(mdEntries[0].version, 'v1.5.0');
-  assert.equal(mdEntries[0].branch, 'MadeWithOpus55');
+  assert.equal(mdEntries[0].version, 'v1.6.0');
+  assert.equal(mdEntries[0].branch, 'MadeWithGemini4Carbon');
 });

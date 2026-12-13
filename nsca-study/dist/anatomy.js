@@ -19,8 +19,9 @@
     biceps: ["上臂前侧 · 肱二头肌", "肱二头肌屈肘并协助前臂旋后。比较正手与反手弯举时，先辨认前臂的位置。"],
     triceps: ["上臂后侧 · 肱三头肌", "肱三头肌负责伸肘，长头还跨过肩关节。推类动作可同时观察肩关节与肘关节的变化。"],
     forearm: ["前臂肌群", "前臂屈肌群和伸肌群控制腕与手指。握持动作中，腕伸肌也参与稳定手腕。"],
-    core: ["腹壁 · 腹外斜肌与腹白线", "腹外斜肌位于腹壁外侧，其肌纤维大多向内下方走行。单侧收缩能协助躯干向对侧旋转。腹白线位于腹壁正中。"],
-    back: ["背部 · 斜方肌与肩胛周围肌", "沿背部中线向肩峰追踪斜方肌。菱形肌位于其深面，连接脊柱与肩胛骨内侧缘，参与肩胛骨后缩。"],
+    core: ["腹壁 · 腹直肌、腹外斜肌与腹白线", "腹外斜肌位于腹壁外侧并向内移行为腹直肌鞘前层，单侧收缩使躯干向对侧旋转；鞘内为含横行腱划的腹直肌，腹壁正中为腹白线。"],
+    back: ["上背 · 斜方肌与肩胛周围肌", "沿项背正中向锁骨、肩峰与肩胛冈追踪斜方肌上、中、下三束。大、小菱形肌与肩胛提肌位于其深面，协同控制肩胛骨后缩与回旋。"],
+    lats: ["阔背 · 背阔肌与大圆肌", "背阔肌借宽阔的胸腰筋膜起自下胸腰椎、骶骨与髂嵴，向外上方扭转伴大圆肌止于肱骨结节间沟，是引体向上、下拉与划船的核心原动肌。"],
     spine: ["脊柱与竖脊肌", "脊柱分为颈、胸、腰、骶和尾段。竖脊肌参与伸展和抗屈，协助控制髋铰链动作中的躯干姿势。"],
     cervical: ["颈椎 (C1–C7)", "7 块颈椎构成向前凸的颈曲。C1 寰椎与 C2 枢椎协同完成点头与转头，C7 棘突长称隆椎。椎间孔穿出 8 对颈神经（C1–C8），组成颈丛（含膈神经）与臂丛。"],
     thoracic: ["胸椎 (T1–T12)", "12 块胸椎构成向后凸的胸曲，借肋椎关节连接 12 对肋骨围成胸廓。关节面利于水平面旋转；下方穿出 12 对胸神经（肋间神经与肋下神经）支配胸腹壁。"],
@@ -58,7 +59,7 @@
   const preferred = {
     shoulder: "muscle", elbow: "muscle", hip: "muscle", knee: "bone",
     spine: "bone", cervical: "bone", thoracic: "bone", lumbar: "bone",
-    sacrum: "bone", spinalNerves: "bone", ankle: "bone", heart: "cardiac", chest: "muscle"
+    sacrum: "bone", spinalNerves: "bone", ankle: "bone", heart: "cardiac", chest: "muscle", lats: "muscle"
   };
   const focusAliases = {
     muscle: "shoulder", muscles: "shoulder", bone: "spine", skeletal: "spine", skeleton: "spine",
@@ -66,7 +67,7 @@
     nerve: "spinalNerves", nerves: "spinalNerves", spinalnerves: "spinalNerves", "spinal-nerves": "spinalNerves",
     circulation: "heart", cardiovascular: "heart", cardiac: "heart", respiration: "ribs",
     elbow: "biceps", ankle: "tibia", pelvis: "pelvis", dorsiflexion: "shin",
-    glutes: "hip", trunk: "core", core: "core", shoulder: "shoulder"
+    glutes: "hip", trunk: "core", core: "core", shoulder: "shoulder", lats: "lats", latissimus: "lats"
   };
 
   const palette = {
@@ -576,8 +577,10 @@
         }
       }
     });
-    model.materials = muscleMaterial(model);
+    if (!window.NSCAMuscles) model.materials = muscleMaterial(model);
+    else model.materials = new Float32Array(model.points.length / 3);
     if (window.NSCASpine) window.NSCASpine.prepare(model);
+    if (window.NSCAMuscles) window.NSCAMuscles.prepare(model);
     if (model.atlas && window.NSCACardiac) model.strokes = window.NSCACardiac.prepare(model);
     return model;
   }
@@ -674,6 +677,9 @@
   const mixColor = (a, b, t) => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t, a[2] * (1 - t) + b[2] * t];
 
   function surfaceStyle(range, state, revealDetail) {
+    if (state.layer === "muscle" && window.NSCAMuscles) {
+      return window.NSCAMuscles.surfaceStyle(range, state, isSelected, geometry);
+    }
     const selected = isSelected(range, state) &&
       (!state.side || state.mode === "whole" || range.side === state.side);
     const cardiac = range.layer === "cardiac";
@@ -755,7 +761,7 @@
   const vertexCode = `
     attribute vec3 aPosition;
     attribute vec3 aNormal;
-    attribute vec2 aTexture;
+    attribute vec4 aTexture;
     attribute vec3 aAtrial;
     attribute vec3 aVentricular;
     uniform vec2 uBeat;
@@ -763,7 +769,7 @@
     uniform vec2 uSize;
     uniform vec3 uCenter;
     varying vec3 vNormal;
-    varying vec2 vTexture;
+    varying vec4 vTexture;
 
     vec3 rotate(vec3 p) {
       float cy = cos(uAngle.x);
@@ -785,7 +791,7 @@
   const fragmentCode = `
     precision mediump float;
     varying vec3 vNormal;
-    varying vec2 vTexture;
+    varying vec4 vTexture;
     uniform vec3 uColor;
     uniform float uPick;
     uniform float uHighlight;
@@ -810,17 +816,34 @@
       float edge = pow(1.0 - abs(normal.z), 3.0);
       float light = 0.49 + diffuse * 0.65 + bounce + edge * 0.10;
       float sheen = pow(reflectance, 18.0);
+      vec3 baseColor = uColor;
+      vec3 sss = vec3(0.0);
       if (uTissue.x > 0.0) {
         float phase = vTexture.x;
         float belly = vTexture.y;
+        float ao = 1.0 - 0.86 * vTexture.z;
+        float tendon = vTexture.w;
         float footprint = TEXTURE_FOOTPRINT;
-        float strands = (1.0 - smoothstep(0.85, 2.65, footprint)) * 0.82 * sin(phase);
-        // Include finer fibers only when they span several screen pixels.
-        strands += (1.0 - smoothstep(0.85, 2.65, footprint * 6.3)) * 0.28 * sin(phase * 6.3 + 0.6 * sin(phase) + belly);
+        float band = sin(phase);
+        float macroFade = 1.0 - smoothstep(0.85, 2.75, footprint);
+        float microFade = 1.0 - smoothstep(0.85, 2.75, footprint * 5.8);
+        float strands = macroFade * 0.84 * band;
+        // Include finer myofibril bundles only when they span several screen pixels.
+        strands += microFade * 0.30 * sin(phase * 5.8 + 0.55 * band + belly);
+        float slope = macroFade * cos(phase);
+        float fiberDiffuse = clamp(diffuse + uTissue.x * 0.52 * slope * (0.45 + 0.55 * belly), 0.0, 1.15);
+        float wrap = max(0.0, (dot(normal, key) + 0.44) / 1.44);
         float contour = (1.0 - abs(normal.z)) * (1.0 - abs(normal.z));
-        light = (0.39 + 0.73 * diffuse + 0.72 * bounce - 0.15 * contour) * (0.94 + 0.115 * belly);
-        light += uTissue.x * (0.55 + 0.45 * belly) * strands;
-        sheen = 0.73 * pow(reflectance, 7.0) + 0.37 * pow(reflectance, 27.0);
+        float form = (0.37 + 0.75 * fiberDiffuse + 0.82 * bounce - 0.13 * contour) * (0.93 + 0.125 * belly) * ao;
+        float reliefAmt = mix(0.56 + 0.44 * belly, 0.42, tendon);
+        light = form + uTissue.x * reliefAmt * strands;
+        float specShift = clamp(reflectance + uTissue.x * 0.22 * slope, 0.0, 1.0);
+        float muscleSheen = 0.70 * pow(specShift, 7.5) + 0.44 * pow(specShift, 28.0);
+        float tendonSheen = 0.86 * pow(specShift, 13.0) + 0.52 * pow(specShift, 42.0);
+        sheen = mix(muscleSheen, tendonSheen, tendon) * (0.45 + 0.55 * ao);
+        vec3 collagen = mix(vec3(0.90, 0.82, 0.69), max(uColor, vec3(0.88, 0.80, 0.66)), 0.28 * uHighlight);
+        baseColor = mix(uColor, collagen, tendon * 0.88);
+        sss = vec3(0.092, 0.020, 0.014) * (1.0 - tendon) * wrap * (1.0 - 0.65 * diffuse) * ao;
       }
       if (uTissue.x < 0.0) {
         if (uTissue.x < -2.5) {
@@ -847,10 +870,10 @@
           sheen = 1.15*pow(reflectance,12.0) + 0.68*pow(reflectance,46.0);
         }
       }
-      if (uHighlight > 0.5) light = 0.47 + 0.49 * light + 0.25 * edge;
-      vec3 surface = uColor * light + vec3(0.10, 0.078, 0.058) * sheen;
+      if (uHighlight > 0.5) light = 0.45 + 0.53 * light + 0.27 * edge;
+      vec3 surface = baseColor * light + sss + vec3(0.105, 0.082, 0.064) * sheen;
       // The front surface stays more visible at grazing angles.
-      float opacity = mix(uWallOpacity, 1.0, 0.63 * edge);
+      float opacity = mix(uWallOpacity, 1.0, 0.58 * edge);
       gl_FragColor = vec4(surface * opacity, opacity);
     }
   `;
@@ -858,7 +881,12 @@
   let geometry;
 
   function webglRenderer(canvas) {
-    const gl = canvas.getContext("webgl", { antialias: true, alpha: true, depth: true });
+    const gl = canvas.getContext("webgl", {
+      antialias: true,
+      alpha: true,
+      depth: true,
+      preserveDrawingBuffer: true
+    });
     if (!gl) return null;
     geometry ??= readAtlas();
     const program = gl.createProgram();
@@ -888,12 +916,18 @@
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     const vertices = geometry.elements ? geometry.points : geometry.vertices;
-    const shaded = new Float32Array(vertices.length / 6 * 8);
-    for (let from = 0, to = 0; from < vertices.length; from += 6, to += 8) {
+    const extra = geometry.muscleExtra;
+    const shaded = new Float32Array(vertices.length / 6 * 10);
+    for (let from = 0, to = 0; from < vertices.length; from += 6, to += 10) {
       for (let i = 0; i < 6; i += 1) shaded[to + i] = vertices[from + i];
-      const material = (geometry.elements ? from : geometry.indices[from / 6]) / 3;
+      const rawIdx = geometry.elements ? from : geometry.indices[from / 6];
+      const material = rawIdx / 3;
       shaded[to + 6] = geometry.materials[material];
       shaded[to + 7] = geometry.materials[material + 1];
+      if (extra) {
+        shaded[to + 8] = extra[material];
+        shaded[to + 9] = extra[material + 1];
+      }
     }
     gl.bufferData(gl.ARRAY_BUFFER, shaded, gl.STATIC_DRAW);
     const elementBuffer = geometry.elements && gl.createBuffer();
@@ -903,11 +937,11 @@
     }
     gl.useProgram(program);
     const attributes = [];
-    for (const [name, size, byteOffset] of [["aPosition", 3, 0], ["aNormal", 3, 12], ["aTexture", 2, 24]]) {
+    for (const [name, size, byteOffset] of [["aPosition", 3, 0], ["aNormal", 3, 12], ["aTexture", 4, 24]]) {
       const location = gl.getAttribLocation(program, name);
       attributes.push([location, size, byteOffset]);
       gl.enableVertexAttribArray(location);
-      gl.vertexAttribPointer(location, size, gl.FLOAT, false, 32, byteOffset);
+      gl.vertexAttribPointer(location, size, gl.FLOAT, false, 40, byteOffset);
     }
     const beat = gl.getUniformLocation(program, "uBeat");
     const atrial = gl.getAttribLocation(program, "aAtrial");
@@ -951,33 +985,39 @@
         gl.disableVertexAttribArray(ventricular);
       }
       const boneGlass = state.layer === "bone" && state.canalSeeThrough && (state.nerveMode || "all") !== "none";
-      const translucent = state.seeThrough || !!frame.foreground || boneGlass;
+      const muscleGlass = state.layer === "muscle" &&
+        frame.visible.some(r => r.layer === "muscle" && surfaceStyle(r, state, frame.foreground).opacity < 0.99);
+      const layerGlass = boneGlass || muscleGlass;
+      const translucent = state.seeThrough || !!frame.foreground || layerGlass;
       if (!translucent) gl.uniform1f(opacity, 1);
-      const useHighlight = state.highlightCardiac || state.layer === "bone";
+      const useHighlight = state.highlightCardiac || state.layer === "bone" || state.layer === "muscle";
       if (!useHighlight) gl.uniform1f(highlight, 0);
 
       let drawList = frame.visible;
       let glassSplit = -1;
-      if (boneGlass) {
-        const solid = [], glass = [];
+      if (layerGlass) {
+        const solid = [], glass = [], bones = [];
         for (const r of frame.visible) {
           const st = surfaceStyle(r, state, frame.foreground);
-          (st.opacity < 0.99 ? glass : solid).push(r);
+          if (st.opacity < 0.99) glass.push(r);
+          else if (muscleGlass && r.layer === "bone") bones.push(r);
+          else solid.push(r);
         }
-        // In pick mode draw translucent bone first, then clear depth so internal 3D nerves remain clickable;
-        // in visual mode draw opaque 3D spinal cord/nerves first, then blend translucent glass bone over them.
+        // In pick mode draw translucent outer layer first, clear depth, then write skeleton depth barrier + opaque deep targets;
+        // in visual mode draw opaque core/skeleton/deep structures first, then blend translucent glass layer over them.
         if (pick) {
-          drawList = [...glass, ...solid];
+          drawList = [...glass, ...bones, ...solid];
           glassSplit = glass.length;
         } else {
-          drawList = [...solid, ...glass];
-          glassSplit = solid.length;
+          drawList = [...bones, ...solid, ...glass];
+          glassSplit = bones.length + solid.length;
         }
       }
 
+      let colorMasked = false;
       for (let idx = 0; idx < drawList.length; idx++) {
         const range = drawList[idx];
-        if (boneGlass && idx === glassSplit) {
+        if (layerGlass && idx === glassSplit) {
           if (pick) {
             gl.clear(gl.DEPTH_BUFFER_BIT);
           } else {
@@ -987,6 +1027,12 @@
           }
         }
         if (range === frame.foreground) gl.clear(gl.DEPTH_BUFFER_BIT);
+        // Background bones inside the muscle view act as depth-only barriers during picking so clicks stay on muscles.
+        const depthOnlyPick = pick && state.layer === "muscle" && range.layer === "bone";
+        if (depthOnlyPick !== colorMasked) {
+          colorMasked = depthOnlyPick;
+          gl.colorMask(!colorMasked, !colorMasked, !colorMasked, !colorMasked);
+        }
         if (pick) {
           const hit = range.number + 1;
           gl.uniform3f(color, (hit & 255) / 255, (hit >> 8) / 255, 0);
@@ -1010,19 +1056,26 @@
         }
         if (elementBuffer) {
           for (const [location, size, byteOffset] of attributes) {
-            gl.vertexAttribPointer(location, size, gl.FLOAT, false, 32, range.pointStart / 6 * 32 + byteOffset);
+            gl.vertexAttribPointer(location, size, gl.FLOAT, false, 40, range.pointStart / 6 * 40 + byteOffset);
           }
           gl.drawElements(gl.TRIANGLES, range.count, gl.UNSIGNED_SHORT, range.first * 2);
         } else gl.drawArrays(gl.TRIANGLES, range.first, range.count);
       }
-      if (boneGlass && !pick) {
+      if (colorMasked) gl.colorMask(true, true, true, true);
+      if (layerGlass && !pick) {
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
       if (pick) gl.enable(gl.DITHER);
     }
 
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    const rendererInfo = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || "") : "";
+    const softwareGL = /SwiftShader|llvmpipe|Software|softpipe|Microsoft Basic Render/i.test(rendererInfo);
+
     return {
+      webgl: true,
+      paced: softwareGL,
       draw,
       pick(state, x, y) {
         const rect = canvas.getBoundingClientRect();
@@ -1054,7 +1107,7 @@
     if (!surface) return null;
     geometry ??= readAtlas();
     const model = geometry.points;
-    const { indices, materials } = geometry;
+    const { indices, materials, muscleExtra } = geometry;
     const keyLight = normalize([-.42, .78, .89]);
     const sideLight = normalize([.79, -.12, -.60]);
     const specularLight = normalize([keyLight[0], keyLight[1], keyLight[2] + 1]);
@@ -1062,7 +1115,7 @@
     let pixelData, depthData, hitData, width, height, last;
 
     function fiberFilter(footprint) {
-      const t = Math.max(0, Math.min(1, (footprint - .85) / 1.8));
+      const t = Math.max(0, Math.min(1, (footprint - .85) / 1.9));
       return 1 - t * t * (3 - 2 * t);
     }
 
@@ -1081,7 +1134,7 @@
       }
       const frameState = [yaw, pitch, zoom, layer, active, preview, state.element, state.side, state.mode,
         canvas.width, canvas.height, state.atrial, state.ventricular, state.seeThrough, state.highlightCardiac,
-        state.nerveMode, state.canalSeeThrough, state.spineLevel];
+        state.nerveMode, state.canalSeeThrough, state.spineLevel, state.muscleDepth, state.muscleAction, state.hoverCode];
       if (last && frameState.every((value, index) => value === last[index])) {
         return;
       }
@@ -1099,17 +1152,22 @@
       const center = frame.center;
       const strokes = layer === "cardiac" && geometry.strokes;
       const boneGlass = layer === "bone" && state.canalSeeThrough && (state.nerveMode || "all") !== "none";
-      const orderedRanges = boneGlass
-        ? [...frame.visible.filter(r => surfaceStyle(r, state, frame.foreground).opacity >= .99),
+      const muscleGlass = layer === "muscle" &&
+        frame.visible.some(r => r.layer === "muscle" && surfaceStyle(r, state, frame.foreground).opacity < .99);
+      const layerGlass = boneGlass || muscleGlass;
+      const orderedRanges = layerGlass
+        ? [...frame.visible.filter(r => r.layer === "bone" && surfaceStyle(r, state, frame.foreground).opacity >= .99),
+           ...frame.visible.filter(r => r.layer !== "bone" && surfaceStyle(r, state, frame.foreground).opacity >= .99),
            ...frame.visible.filter(r => surfaceStyle(r, state, frame.foreground).opacity < .99)]
         : frame.visible;
       for (const range of orderedRanges) {
         if (range === frame.foreground) depthData.fill(-Infinity);
         const { first, count, pointStart, pointEnd } = range;
         const { color: tone, opacity, highlighted } = surfaceStyle(range, state, frame.foreground);
-        const glassPass = boneGlass && opacity < .99;
+        const glassPass = layerGlass && opacity < .99;
+        const scaffoldBone = layer === "muscle" && range.layer === "bone";
         const texture = range.texture || 0;
-        const identifier = range.number + 1;
+        const identifier = scaffoldBone ? 0 : range.number + 1;
         for (let i = pointStart; i < pointEnd; i += 6) {
           let x = model[i] - center[0];
           let y = model[i + 1] - center[1];
@@ -1133,13 +1191,18 @@
           projected[i] = width / 2 + (cy * x + sy * z) * scale;
           projected[i + 1] = height / 2 - (cx * y - sx * front) * scale;
           projected[i + 2] = sx * y + cx * front;
-          if (opacity < 1) projected[i + 5] = opacity + (1 - opacity) * .63 * Math.max(0, edge)**3;
+          if (opacity < 1) projected[i + 5] = opacity + (1 - opacity) * .58 * Math.max(0, edge)**3;
           if (texture) {
             const bounce = .09 * Math.max(0, nx * sideLight[0] + ny * sideLight[1] + nz * sideLight[2]);
-            const belly = materials[i / 3 + 1];
-            const light = .39 + .73 * diffuse + .72 * bounce - .15 * edge * edge;
-            projected[i + 3] = light * (.94 + .115 * belly);
-            projected[i + 4] = .73 * reflection ** 7 + .37 * reflection ** 27;
+            const mIdx = i / 3;
+            const belly = materials[mIdx + 1];
+            const ao = muscleExtra ? 1 - .86 * muscleExtra[mIdx] : 1;
+            const tendon = muscleExtra ? muscleExtra[mIdx + 1] : 0;
+            const light = (.37 + .75 * diffuse + .82 * bounce - .13 * edge * edge) * (.93 + .125 * belly) * ao;
+            projected[i + 3] = light;
+            const mSheen = .70 * reflection ** 7.5 + .44 * reflection ** 28;
+            const tSheen = .86 * reflection ** 13 + .52 * reflection ** 42;
+            projected[i + 4] = (mSheen * (1 - tendon) + tSheen * tendon) * (.45 + .55 * ao);
           } else if (strokes) {
             const grain = .025*Math.sin(materials[i/3+1]);
             projected[i + 3] = (.43 + .75*diffuse - .08*edge**3)*(1-1.2*materials[i/3]) + grain;
@@ -1163,10 +1226,13 @@
             projected[i + 3] = .49 + .65 * diffuse + .08 * edge ** 3;
             projected[i + 4] = reflection ** 16;
           }
-          if (highlighted) projected[i + 3] = .47 + .49 * projected[i + 3] + .25 * Math.max(0, edge) ** 3;
+          if (highlighted) projected[i + 3] = .45 + .53 * projected[i + 3] + .27 * Math.max(0, edge) ** 3;
         }
 
         const end = first + count;
+        const collR = highlighted ? Math.max(tone[0], .88) * .28 + .90 * .72 : .90;
+        const collG = highlighted ? Math.max(tone[1], .80) * .28 + .82 * .72 : .82;
+        const collB = highlighted ? Math.max(tone[2], .66) * .28 + .69 * .72 : .69;
         for (let triangle = first; triangle < end; triangle += 3) {
           const firstPoint = indices[triangle];
           const secondPoint = indices[triangle + 1];
@@ -1185,6 +1251,7 @@
           const endY = Math.min(height, Math.ceil(Math.max(ay, by, cY)));
           if (startX >= endX || startY >= endY) continue;
           let fiber = 0, fineFiber = 0, phaseA = 0, phaseB = 0, phaseC = 0, bellyA = 0, bellyB = 0, bellyC = 0;
+          let tendA = 0, tendB = 0, tendC = 0;
           if (texture) {
             const ma = firstPoint / 3, mb = secondPoint / 3, mc = thirdPoint / 3;
             phaseA = materials[ma];
@@ -1193,11 +1260,16 @@
             bellyA = materials[ma + 1];
             bellyB = materials[mb + 1];
             bellyC = materials[mc + 1];
+            if (muscleExtra) {
+              tendA = muscleExtra[ma + 1];
+              tendB = muscleExtra[mb + 1];
+              tendC = muscleExtra[mc + 1];
+            }
             const dX = ((by - cY) * (phaseA - phaseC) + (cY - ay) * (phaseB - phaseC)) / denominator;
             const dY = ((cX - bx) * (phaseA - phaseC) + (ax - cX) * (phaseB - phaseC)) / denominator;
             const footprint = Math.abs(dX) + Math.abs(dY);
-            fiber = texture * .82 * fiberFilter(footprint);
-            fineFiber = texture * .28 * fiberFilter(footprint * 6.3);
+            fiber = texture * .84 * fiberFilter(footprint);
+            fineFiber = texture * .30 * fiberFilter(footprint * 5.8);
           }
           for (let y = startY; y < endY; y += 1) {
             const shiftedY = y + .5 - cY;
@@ -1211,17 +1283,27 @@
               const depth = a * projected[firstPoint + 2] + b * projected[secondPoint + 2] + c * projected[thirdPoint + 2];
               if (depth <= depthData[index]) continue;
               let light = a * projected[firstPoint + 3] + b * projected[secondPoint + 3] + c * projected[thirdPoint + 3];
-              if (fiber > .002) {
-                const phase = a * phaseA + b * phaseB + c * phaseC;
-                const belly = a * bellyA + b * bellyB + c * bellyC;
-                const band = Math.sin(phase);
-                const fine = fineFiber > .002 ? fineFiber * Math.sin(phase * 6.3 + .6 * band + belly) : 0;
-                light += (.55 + .45 * belly) * (fiber * band + fine);
+              let tMix = 0;
+              if (texture) {
+                const tendon = a * tendA + b * tendB + c * tendC;
+                tMix = tendon * .88;
+                if (fiber > .002) {
+                  const phase = a * phaseA + b * phaseB + c * phaseC;
+                  const belly = a * bellyA + b * bellyB + c * bellyC;
+                  const band = Math.sin(phase);
+                  const fine = fineFiber > .002 ? fineFiber * Math.sin(phase * 5.8 + .55 * band + belly) : 0;
+                  const reliefAmt = (.56 + .44 * belly) * (1 - tendon) + .42 * tendon;
+                  light += reliefAmt * (fiber * band + fine);
+                }
               }
               const shine = a * projected[firstPoint + 4] + b * projected[secondPoint + 4] + c * projected[thirdPoint + 4];
-              const sr = Math.min(255, (tone[0] * light + .10 * shine) * 255);
-              const sg = Math.min(255, (tone[1] * light + .078 * shine) * 255);
-              const sb = Math.min(255, (tone[2] * light + .058 * shine) * 255);
+              const br = tone[0] * (1 - tMix) + collR * tMix;
+              const bg = tone[1] * (1 - tMix) + collG * tMix;
+              const bb = tone[2] * (1 - tMix) + collB * tMix;
+              const sss = texture ? (1 - tMix) * .038 : 0;
+              const sr = Math.min(255, Math.max(0, (br * light + sss + .105 * shine) * 255));
+              const sg = Math.min(255, Math.max(0, (bg * light + sss * .22 + .082 * shine) * 255));
+              const sb = Math.min(255, Math.max(0, (bb * light + sss * .15 + .064 * shine) * 255));
               if (glassPass) {
                 const sa = clamp(a * projected[firstPoint + 5] + b * projected[secondPoint + 5] + c * projected[thirdPoint + 5], 0, 1);
                 const da = pixels[index * 4 + 3] / 255;
@@ -1232,10 +1314,10 @@
                   pixels[index * 4 + 2] = (sb * sa + pixels[index * 4 + 2] * da * (1 - sa)) / outA;
                   pixels[index * 4 + 3] = outA * 255;
                 }
-                if (!hitData[index]) hitData[index] = identifier;
+                if (identifier && !hitData[index]) hitData[index] = identifier;
               } else {
                 depthData[index] = depth;
-                hitData[index] = identifier;
+                if (identifier) hitData[index] = identifier;
                 pixels[index * 4] = sr;
                 pixels[index * 4 + 1] = sg;
                 pixels[index * 4 + 2] = sb;
@@ -1291,7 +1373,7 @@
   }
 
   const atlasGroups = {
-    muscle: ["neck", "shoulder", "cuff", "chest", "serratus", "back", "biceps", "triceps", "forearm",
+    muscle: ["neck", "shoulder", "cuff", "chest", "serratus", "back", "lats", "biceps", "triceps", "forearm",
       "intrinsicHand", "core", "spine", "hip", "deepHip", "adductors", "sartorius", "quadriceps",
       "hamstrings", "popliteus", "calf", "shin", "intrinsicFoot"],
     bone: ["spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "skull", "ribs",
@@ -1303,14 +1385,38 @@
     "abdominal part of pectoralis major": "胸大肌腹部", "sternocostal part of pectoralis major": "胸大肌胸肋部",
     "clavicular part of pectoralis major": "胸大肌锁骨部", "pectoralis minor": "胸小肌", subclavius: "锁骨下肌",
     "serratus anterior": "前锯肌", "infraspinatus muscle": "冈下肌", subscapularis: "肩胛下肌", supraspinatus: "冈上肌",
-    "teres minor": "小圆肌", "teres major": "大圆肌", "ascending part of trapezius": "斜方肌下束",
+    "teres minor": "小圆肌", "teres major": "大圆肌", "latissimus dorsi": "背阔肌", "ascending part of trapezius": "斜方肌下束",
     "descending part of trapezius": "斜方肌上束", "transverse part of trapezius": "斜方肌中束",
     "levator scapulae": "肩胛提肌", "rhomboid major": "大菱形肌", "rhomboid minor": "小菱形肌",
     "serratus posterior inferior": "下后锯肌", "serratus posterior superior": "上后锯肌",
     "long head of biceps brachii": "肱二头肌长头", "short head of biceps brachii": "肱二头肌短头",
     brachialis: "肱肌", coracobrachialis: "喙肱肌", brachioradialis: "肱桡肌", anconeus: "肘肌",
     "medial head of triceps brachii": "肱三头肌内侧头", "lateral head of triceps brachii": "肱三头肌外侧头",
-    "long head of triceps brachii": "肱三头肌长头", "external oblique": "腹外斜肌", "linea alba": "腹白线",
+    "long head of triceps brachii": "肱三头肌长头", "external oblique": "腹外斜肌", "rectus abdominis": "腹直肌", "linea alba": "腹白线",
+    "flexor retinaculum of wrist": "腕屈肌支持带", "extensor carpi ulnaris": "尺侧腕伸肌",
+    "extensor carpi radialis brevis": "桡侧腕短伸肌", "extensor carpi radialis longus": "桡侧腕长伸肌",
+    "extensor digiti minimi": "小指伸肌", "extensor digitorum": "指伸肌", "extensor indicis": "示指伸肌",
+    "extensor pollicis brevis": "拇短伸肌", "extensor pollicis longus": "拇长伸肌", "abductor pollicis longus": "拇长展肌",
+    "flexor carpi radialis": "桡侧腕屈肌", "humeral head of flexor carpi ulnaris": "尺侧腕屈肌肱骨头",
+    "ulnar head of flexor carpi ulnaris": "尺侧腕屈肌尺骨头", "palmaris longus": "掌长肌",
+    "flexor digitorum superficialis": "指浅屈肌", "flexor digitorum profundus": "指深屈肌",
+    "flexor pollicis longus": "拇长屈肌", "humeral head of pronator teres": "旋前圆肌肱骨头",
+    "ulnar head of pronator teres": "旋前圆肌尺骨头", "pronator quadratus": "旋前方肌", supinator: "旋后肌",
+    "abductor pollicis brevis": "拇短展肌", "flexor pollicis brevis": "拇短屈肌",
+    "superficial head of flexor pollicis brevis": "拇短屈肌浅头", "opponens pollicis": "拇对掌肌",
+    "oblique head of adductor pollicis": "拇收肌斜头", "transverse head of adductor pollicis": "拇收肌横头",
+    "abductor digiti minimi of hand": "小指展肌", "flexor digiti minimi brevis of hand": "小指短屈肌",
+    "opponens digiti minimi of hand": "小指对掌肌", "set of lumbricals of hand": "手蚓状肌群",
+    "set of dorsal interossei of hand": "手骨间背侧肌群", "set of palmar interossei of hand": "手骨间掌侧肌群",
+    "iliocostalis cervicis": "颈髂肋肌", "iliocostalis thoracis": "胸髂肋肌", "iliocostalis lumborum": "腰髂肋肌",
+    "longissimus capitis": "头最长肌", "longissimus cervicis": "颈最长肌", "longissimus thoracis": "胸最长肌",
+    spinalis: "棘肌", "spinalis thoracis": "胸棘肌", "semispinalis capitis": "头半棘肌",
+    "semispinalis cervicis": "颈半棘肌", "semispinalis thoracis": "胸半棘肌",
+    "splenius capitis": "头夹肌", "splenius cervicis": "颈夹肌",
+    "cervical rotator": "颈回旋肌", "thoracic rotator": "胸回旋肌", "lumbar rotator": "腰回旋肌",
+    "interspinalis thoracis": "胸棘间肌", "set of interspinales cervicis": "颈棘间肌群", "set of interspinales lumborum": "腰棘间肌群",
+    "lateral lumbar intertransversarius": "腰横突间外侧肌", "medial lumbar intertransversarius": "腰横突间内侧肌",
+    "set of anterior cervical intertransversarii": "颈前横突间肌群", "set of posterior cervical intertransversarii": "颈后横突间肌群",
     "gluteus maximus": "臀大肌", "gluteus medius": "臀中肌", "gluteus minimus": "臀小肌", "tensor fasciae latae": "阔筋膜张肌",
     "iliotibial tract": "髂胫束", "psoas major": "腰大肌", iliacus: "髂肌", piriformis: "梨状肌", sartorius: "缝匠肌",
     "obturator externus": "闭孔外肌", "obturator internus": "闭孔内肌", "quadratus femoris": "股方肌",
@@ -1322,8 +1428,25 @@
     "lateral head of gastrocnemius": "腓肠肌外侧头", "medial head of gastrocnemius": "腓肠肌内侧头", plantaris: "跖肌",
     "tibialis anterior": "胫骨前肌", "tibialis posterior": "胫骨后肌", "fibularis brevis": "腓骨短肌", "fibularis longus": "腓骨长肌",
     "fibularis tertius": "第三腓骨肌", "extensor digitorum longus": "趾长伸肌", "flexor digitorum longus": "趾长屈肌",
-    "extensor hallucis longus": "拇长伸肌（足）", "flexor hallucis longus": "拇长屈肌（足）",
+    "extensor hallucis longus": "踇长伸肌", "flexor hallucis longus": "踇长屈肌",
+    "abductor hallucis": "踇展肌", "extensor hallucis brevis": "踇短伸肌",
+    "medial head of flexor hallucis brevis": "踇短屈肌内侧头", "lateral head of flexor hallucis brevis": "踇短屈肌外侧头",
+    "oblique head of adductor hallucis": "踇收肌斜头", "transverse head of adductor hallucis": "踇收肌横头",
+    "flexor digitorum brevis": "趾短屈肌", "flexor accessorius": "跖方肌（趾长屈肌副肌）",
+    "abductor digiti minimi of foot": "小趾展肌", "flexor digiti minimi brevis of foot": "小趾短屈肌",
+    "opponens digiti minimi of foot": "小趾对跖肌",
+    "first lumbrical of foot": "足第 1 蚓状肌", "second lumbrical of foot": "足第 2 蚓状肌",
+    "third lumbrical of foot": "足第 3 蚓状肌", "fourth lumbrical of foot": "足第 4 蚓状肌",
+    "first plantar interosseous of foot": "足第 1 骨间足底肌", "second plantar interosseous of foot": "足第 2 骨间足底肌",
+    "third plantar interosseous of foot": "足第 3 骨间足底肌",
     sternocleidomastoid: "胸锁乳突肌", platysma: "颈阔肌", "scalenus anterior": "前斜角肌", "scalenus medius": "中斜角肌", "scalenus posterior": "后斜角肌",
+    digastric: "二腹肌", "intermediate tendon": "二腹肌中间腱", geniohyoid: "颏舌骨肌", mylohyoid: "下颌舌骨肌", stylohyoid: "茎突舌骨肌",
+    omohyoid: "肩胛舌骨肌", sternohyoid: "胸骨舌骨肌", sternothyroid: "胸骨甲状肌", thyrohyoid: "甲状舌骨肌",
+    "longus capitis": "头长肌", "inferior oblique part of longus colli": "颈长肌下斜部",
+    "superior oblique part of longus colli": "颈长肌上斜部", "vertical intermediate part of longus colli": "颈长肌垂直部",
+    "rectus capitis anterior": "头前直肌", "rectus capitis lateralis": "头外侧直肌",
+    "rectus capitis posterior major": "头后大直肌", "rectus capitis posterior minor": "头后小直肌",
+    "obliquus capitis inferior": "头下斜肌", "obliquus capitis superior": "头上斜肌",
     frontal: "额部", "frontal bone": "额骨", mandible: "下颌骨", maxilla: "上颌骨", "occipital bone": "枕骨",
     "parietal bone": "顶骨", "temporal bone": "颞骨", "zygomatic bone": "颧骨", "nasal bone": "鼻骨",
     "hyoid bone": "舌骨", "sphenoid bone": "蝶骨", ethmoid: "筛骨", vomer: "犁骨", "palatine bone": "腭骨",
@@ -1333,9 +1456,22 @@
     scaphoid: "手舟骨", lunate: "月骨", triquetral: "三角骨", pisiform: "豌豆骨", trapezium: "大多角骨", trapezoid: "小多角骨",
     capitate: "头状骨", hamate: "钩骨", calcaneus: "跟骨", talus: "距骨", "cuboid bone": "骰骨", "navicular bone of foot": "足舟骨",
     "medial cuneiform bone": "内侧楔骨", "lateral cuneiform bone": "外侧楔骨", "intermediate cuneiform bone": "中间楔骨",
+    "intervertebral disk": "椎间盘", "intervertebral disk of axis": "枢椎下椎间盘",
     "wall of ventricle": "心室壁", "wall of atrium": "心房壁", "ascending aorta": "升主动脉", "arch of aorta": "主动脉弓",
     "pulmonary trunk": "肺动脉干", "pulmonary artery": "肺动脉", "superior vena cava": "上腔静脉", "inferior vena cava": "下腔静脉",
-    "coronary sinus": "冠状窦", "great cardiac vein": "心大静脉", "middle cardiac vein": "心中静脉", "small cardiac vein": "心小静脉"
+    "coronary sinus": "冠状窦", "great cardiac vein": "心大静脉", "middle cardiac vein": "心中静脉", "small cardiac vein": "心小静脉",
+    "trunk of coronary artery": "冠状动脉主干", "circumflex branch of coronary artery": "冠状动脉旋支",
+    "trunk of anterior interventricular branch of coronary artery": "前室间支主干",
+    "posterior interventricular branch of coronary artery": "后室间支", "marginal branch of coronary artery": "冠状动脉缘支",
+    "conus artery": "圆锥动脉", "conus branch of anterior interventricular branch of coronary artery": "前室间支圆锥支",
+    "diagonal branch of anterior descending branch of coronary artery": "前降支对角支",
+    "first anterior branch of anterior interventricular branch of coronary artery": "前室间支第 1 前支",
+    "second anterior branch of anterior interventricular branch of coronary artery": "前室间支第 2 前支",
+    "third anterior branch of anterior interventricular branch of coronary artery": "前室间支第 3 前支",
+    "first anterior ventricular branch of coronary artery": "冠状动脉第 1 室前支",
+    "first posterior ventricular branch of coronary artery": "冠状动脉第 1 室后支",
+    "first septal branch of posterior interventricular artery": "后室间支第 1 室间隔支",
+    "second septal branch of posterior interventricular artery": "后室间支第 2 室间隔支"
   };
 
   function elementName(range) {
@@ -1344,12 +1480,13 @@
     const n = raw.replace(/\b(left|right)\s*/g, "").replace(/\s+/g, " ").trim();
     let name = localNames[n];
     const ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
-    const numbered = n.match(/^(\w+) (rib|costal cartilage|metacarpal bone|metatarsal bone|cervical vertebra|thoracic vertebra|lumbar vertebra)$/);
+    const numbered = n.match(/^(?:intervertebral disk of )?(\w+) (rib|costal cartilage|metacarpal bone|metatarsal bone|cervical vertebra|thoracic vertebra|lumbar vertebra)$/);
     if (!name && numbered) {
       const number = ordinals.indexOf(numbered[1]) + 1;
+      const isDisk = n.startsWith("intervertebral disk of ");
       const noun = {rib:"肋骨", "costal cartilage":"肋软骨", "metacarpal bone":"掌骨", "metatarsal bone":"跖骨",
         "cervical vertebra":"颈椎", "thoracic vertebra":"胸椎", "lumbar vertebra":"腰椎"}[numbered[2]];
-      if (number) name = "第 " + number + " " + noun;
+      if (number) name = "第 " + number + " " + noun + (isDisk ? "椎间盘" : "");
     }
     if (!name) {
       const phalanx = n.match(/^(proximal|middle|distal) phalanx of (thumb|index finger|middle finger|ring finger|little finger|big toe|second toe|third toe|fourth toe|little toe)$/);
@@ -1379,7 +1516,7 @@
   }
 
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-  const reverse = new Set(["back", "spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "triceps", "hip", "hamstrings", "calf", "cardiacVeins"]);
+  const reverse = new Set(["back", "lats", "spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "triceps", "hip", "hamstrings", "popliteus", "calf", "cardiacVeins"]);
   const spineAngles = { spine: Math.PI - .34, cervical: Math.PI - .38, thoracic: Math.PI - .38, lumbar: Math.PI - .38, sacrum: Math.PI - .32, spinalNerves: Math.PI - .48 };
 
   function mount(container, { focus, compact = false } = {}) {
@@ -1389,6 +1526,9 @@
     const initialId = focusAliases[key] || (structures[key] ? key : "");
     const initialLayer = preferred[key] || preferred[initialId] ||
       Object.keys(groups).find(layer => groups[layer].includes(initialId)) || "muscle";
+    const initMuscleAngle = initialLayer === "muscle" && initialId && window.NSCAMuscles
+      ? window.NSCAMuscles.optimalAngle(initialId)
+      : null;
     const state = {
       layer: initialLayer,
       active: initialId,
@@ -1399,8 +1539,12 @@
       nerveMode: "all",
       canalSeeThrough: initialId === "spinalNerves",
       spineLevel: "",
-      yaw: spineAngles[initialId] ?? (reverse.has(initialId) ? Math.PI - .17 : -.17),
-      pitch: 0,
+      muscleDepth: "surface",
+      muscleAction: "",
+      muscleRegion: "all",
+      hoverCode: "",
+      yaw: initMuscleAngle ? initMuscleAngle[0] : (spineAngles[initialId] ?? (reverse.has(initialId) ? Math.PI - .17 : -.17)),
+      pitch: initMuscleAngle ? initMuscleAngle[1] : 0,
       zoom: 1
     };
     container.innerHTML = `
@@ -1408,7 +1552,7 @@
         <div class="na-stage">
           <div class="na-stage-plane" aria-hidden="true"></div>
           <div class="na-stage-grid" aria-hidden="true"></div>
-          <canvas class="na-canvas" tabindex="0" aria-label="互动三维人体。方向键旋转，加减键缩放。"></canvas>
+          <canvas class="na-canvas" tabindex="0" aria-label="互动三维人体。方向键旋转，加减键缩放，双击聚焦局部。"></canvas>
           <div class="na-top">
             <div class="na-caption"><span></span>人体解剖模型</div>
             <div class="na-tabs" role="group" aria-label="组织层">
@@ -1427,7 +1571,7 @@
           </div>
         </div>
         <div class="na-panel">
-          <div class="na-instruction">拖动旋转，点选模型可辨认具体结构。</div>
+          <div class="na-instruction">拖动旋转，点选模型可辨认具体结构，双击可在局部放大与整体间切换。</div>
           <article class="na-detail" aria-live="polite">
             <span class="na-layer-label" data-na-label></span>
             <h3 data-na-title></h3>
@@ -1443,7 +1587,7 @@
           </article>
           <div class="na-parts" aria-label="可查看的结构"></div>
           <details class="na-note"><summary>图谱来源与显示说明</summary>
-            <p>模型来自 BodyParts3D 4.0，包含本课选用的骨、骨骼肌和心血管结构。色调用来区分相邻肌肉和选区。肌束纹理与明暗用于示意走向和体积。</p>
+            <p>模型基于 BodyParts3D 4.0 数据并补充背阔肌、胸腰筋膜、深层腹直肌及三维脊神经。色调用来区分相邻肌肉、肌腱/腱膜移形与动作募集角色，肌束纹理与沟裂遮蔽用于示意走向和层次体积。</p>
             <a href="anatomy-license.txt" target="_blank" rel="noopener">查看数据署名与许可</a></details>
         </div>
       </div>`;
@@ -1457,6 +1601,47 @@
     const parts = container.querySelector(".na-parts");
     const study = container.querySelector(".na-study");
     const elementSelect = container.querySelector("[data-na-element]");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let camRaf = 0;
+
+    function cancelGlide() {
+      if (camRaf) {
+        cancelAnimationFrame(camRaf);
+        camRaf = 0;
+      }
+    }
+
+    function animateTo(targetYaw, targetPitch = 0) {
+      cancelGlide();
+      if (!view || view.paced || reducedMotion.matches) {
+        state.yaw = targetYaw;
+        state.pitch = targetPitch;
+        draw();
+        return;
+      }
+      const startYaw = state.yaw;
+      const startPitch = state.pitch;
+      const deltaYaw = Math.atan2(Math.sin(targetYaw - startYaw), Math.cos(targetYaw - startYaw));
+      const deltaPitch = targetPitch - startPitch;
+      if (Math.abs(deltaYaw) < .004 && Math.abs(deltaPitch) < .004) {
+        state.yaw = targetYaw;
+        state.pitch = targetPitch;
+        draw();
+        return;
+      }
+      const startTime = performance.now();
+      const duration = 200;
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / duration);
+        const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+        state.yaw = t < 1 ? startYaw + deltaYaw * ease : targetYaw;
+        state.pitch = t < 1 ? startPitch + deltaPitch * ease : targetPitch;
+        draw();
+        camRaf = t < 1 ? requestAnimationFrame(step) : 0;
+      }
+      camRaf = requestAnimationFrame(step);
+    }
+
     function showElements() {
       let pieces;
       if (state.layer === "bone" && state.active === "spine") {
@@ -1501,10 +1686,24 @@
           choose: (id, opts) => choose(id, opts)
         })
       : null;
+    const muscleView = view && window.NSCAMuscles
+      ? window.NSCAMuscles.mount(root, geometry, state, {
+          draw,
+          framing,
+          choose: (id, opts) => choose(id, opts),
+          animateTo,
+          elementName,
+          structureCopy,
+          refreshParts: showParts,
+          updateDetails,
+          showElements
+        })
+      : null;
 
     function draw() {
       heartbeat?.updateOverlay();
       spineView?.updateOverlay();
+      muscleView?.updateOverlay();
       const facing = Math.cos(state.yaw);
       const direction = facing > .73 ? "前侧" : facing < -.73 ? "后侧" : Math.sin(state.yaw) > 0 ? "右侧" : "左侧";
       orientation.textContent = direction;
@@ -1519,14 +1718,20 @@
       study.querySelectorAll("[data-na-mode]").forEach(button => {
         button.setAttribute("aria-pressed", button.dataset.naMode === state.mode);
       });
-      const [heading, detail] = structureCopy(state.active, state.layer) || {
-        muscle: ["选择一个肌群", "先找出肌群跨过的关节，再联系它在常见训练动作中的功能。"],
-        bone: ["选择脊柱节段、脊神经或骨骼", "可按颈椎、胸椎、腰椎、骶尾段查看椎骨与 31 对脊神经分布，或点选任意骨骼观察关节构成。"],
-        cardiac: ["选择心脏或大血管", "沿着心房、心室和大血管的连接，追踪体循环与肺循环的血流方向。"]
-      }[state.layer];
-      const specificNote = selected && spineView?.levelNote(selected);
+      const actionNote = state.layer === "muscle" && !state.active && !selected
+        ? muscleView?.actionSummary()
+        : null;
+      const [heading, detail] = actionNote
+        ? [actionNote.title, actionNote.description]
+        : structureCopy(state.active, state.layer) || {
+            muscle: ["选择一个肌群或动作模式", "点选三维模型或右侧肌群可查看肌腹与肌腱层次、起止点及训练功能；也可在下方切换深层透视或经典动作募集对照。"],
+            bone: ["选择脊柱节段、脊神经或骨骼", "可按颈椎、胸椎、腰椎、骶尾段查看椎骨与 31 对脊神经分布，或点选任意骨骼观察关节构成。"],
+            cardiac: ["选择心脏或大血管", "沿着心房、心室和大血管的连接，追踪体循环与肺循环的血流方向。"]
+          }[state.layer];
+      const specificNote = selected && (spineView?.levelNote(selected) || muscleView?.elementNote(selected));
       title.textContent = specificNote ? specificNote[0] : (selected ? elementName(selected) : heading);
-      if (selected) label.textContent = heading + (selected.name === elementName(selected) ? "" : " / " + selected.name);
+      if (actionNote) label.textContent = actionNote.label;
+      else if (selected) label.textContent = heading + (selected.name === elementName(selected) ? "" : " / " + selected.name);
       description.textContent = specificNote ? specificNote[1] : detail;
       container.querySelectorAll("[data-na-layer]").forEach(button => {
         button.setAttribute("aria-pressed", button.dataset.naLayer === state.layer);
@@ -1537,24 +1742,34 @@
     }
 
     function showParts() {
-      parts.replaceChildren(...groups[state.layer].map(id => {
+      const list = state.layer === "muscle" && muscleView
+        ? muscleView.filterGroups(groups[state.layer])
+        : groups[state.layer];
+      parts.replaceChildren(...list.map(id => {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.naPart = id;
         button.textContent = structureCopy(id, state.layer)[0];
         return button;
       }));
+      parts.querySelectorAll("button").forEach(button => {
+        button.setAttribute("aria-pressed", button.dataset.naPart === state.active);
+      });
     }
 
-    function choose(id, { faceStructure = false, piece, highlight = true } = {}) {
+    function choose(id, { faceStructure = false, piece, highlight = true, keepAction = false } = {}) {
       heartbeat?.pause();
+      cancelGlide();
       state.active = id;
       state.element = piece?.code || "";
       state.spineLevel = piece?.level || "";
       state.side = "";
       state.zoom = 1;
+      if (state.layer === "muscle" && !keepAction) state.muscleAction = "";
       if (piece && piece.layer !== state.layer) {
         state.layer = piece.layer;
+        showParts();
+      } else if (state.layer === "muscle" && muscleView?.ensureRegionIncludes(id)) {
         showParts();
       }
       if (state.layer === "bone" && id === "spinalNerves" && !piece) {
@@ -1562,12 +1777,18 @@
         state.canalSeeThrough = true;
       }
       state.highlightCardiac = state.layer === "cardiac" && highlight;
-      if (faceStructure) {
-        state.yaw = (state.layer === "bone" && spineAngles[id]) ?? (reverse.has(id) ? Math.PI - .17 : -.17);
-        state.pitch = 0;
-      }
       showElements();
       updateDetails();
+      if (faceStructure) {
+        if (state.layer === "muscle" && window.NSCAMuscles && id) {
+          const [ty, tp] = window.NSCAMuscles.optimalAngle(id, piece);
+          animateTo(ty, tp);
+          return;
+        }
+        const targetYaw = (state.layer === "bone" && spineAngles[id]) ?? (reverse.has(id) ? Math.PI - .17 : -.17);
+        animateTo(targetYaw, 0);
+        return;
+      }
       draw();
     }
 
@@ -1575,7 +1796,9 @@
       const mode = event.target.closest("[data-na-mode]")?.dataset.naMode;
       if (!mode) return;
       heartbeat?.pause();
+      cancelGlide();
       state.mode = mode;
+      if (mode !== "whole" && state.muscleAction) state.muscleAction = "";
       state.zoom = 1;
       updateDetails();
       draw();
@@ -1583,17 +1806,24 @@
 
     elementSelect.addEventListener("change", () => {
       heartbeat?.pause();
+      cancelGlide();
       const value = elementSelect.value;
       state.side = value.startsWith("side:") ? value.slice(5) : "";
       state.element = state.side ? "" : value;
       const picked = state.element && geometry.ranges.find(r => r.code === state.element);
       state.spineLevel = picked?.level || "";
+      if (state.layer === "muscle") state.muscleAction = "";
       if (picked?.isNerve && state.nerveMode === "none") state.nerveMode = "all";
       if (picked && (picked.code === "SP_CORD" || picked.code === "SP_CAUDA")) state.canalSeeThrough = true;
       state.highlightCardiac = state.layer === "cardiac";
       state.zoom = 1;
       if (value && state.mode === "whole") state.mode = "region";
       updateDetails();
+      if (state.layer === "muscle" && picked && window.NSCAMuscles) {
+        const [ty, tp] = window.NSCAMuscles.optimalAngle(picked.id, picked);
+        animateTo(ty, tp);
+        return;
+      }
       draw();
     });
 
@@ -1602,6 +1832,7 @@
     const holdBeat = () => view?.paced ? heartbeat?.pause() : false;
 
     function zoom(amount) {
+      cancelGlide();
       holdBeat();
       state.zoom = clamp(state.zoom * amount, .68, 3.2);
       draw();
@@ -1610,10 +1841,12 @@
     container.querySelector(".na-tabs").addEventListener("click", event => {
       const tab = event.target.closest("[data-na-layer]");
       if (!tab || tab.dataset.naLayer === state.layer) return;
+      cancelGlide();
       state.layer = tab.dataset.naLayer;
       state.mode = "whole";
       state.zoom = 1;
       state.pitch = 0;
+      state.hoverCode = "";
       showParts();
       choose(state.layer === "cardiac" ? "heart" : state.layer === "bone" ? "spine" : "", { faceStructure: true, highlight: false });
     });
@@ -1628,24 +1861,33 @@
         zoom(action === "plus" ? 1.20 : 1 / 1.20);
       } else {
         holdBeat();
-        state.yaw = action === "back" ? Math.PI : action === "reset" ? -.17 : 0;
-        state.pitch = 0;
+        const targetYaw = action === "back" ? Math.PI : action === "reset" ? -.17 : 0;
         if (action === "reset") {
           state.zoom = 1;
           state.mode = "whole";
           state.highlightCardiac = false;
+          if (state.layer === "muscle") {
+            state.active = "";
+            state.element = "";
+            state.side = "";
+            state.muscleAction = "";
+            state.muscleDepth = "surface";
+            showElements();
+          }
           updateDetails();
         }
-        draw();
+        animateTo(targetYaw, 0);
       }
     });
 
     const pointers = new Map();
     let traveled = 0;
     let multi = false;
+    let lastHoverCheck = 0;
     const distance = (one, two) => Math.hypot(one.x - two.x, one.y - two.y);
     canvas.addEventListener("pointerdown", event => {
       if (!view) return;
+      cancelGlide();
       if (!pointers.size) {
         traveled = 0;
         multi = false;
@@ -1657,7 +1899,16 @@
     });
     canvas.addEventListener("pointermove", event => {
       const before = pointers.get(event.pointerId);
-      if (!before) return;
+      if (!before) {
+        if (!view || !view.webgl || event.pointerType === "touch" || state.layer !== "muscle") return;
+        const now = performance.now();
+        if (now - lastHoverCheck < (view.paced ? 180 : 75)) return;
+        lastHoverCheck = now;
+        const hovered = view.pick(state, event.clientX, event.clientY);
+        canvas.style.cursor = hovered ? "pointer" : "";
+        muscleView?.setHover(hovered);
+        return;
+      }
       holdBeat();
       const after = { x: event.clientX, y: event.clientY };
       const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
@@ -1673,25 +1924,52 @@
       state.pitch = clamp(state.pitch + dy * .008, -1.19, 1.19);
       draw();
     });
+    canvas.addEventListener("pointerleave", () => {
+      if (pointers.size) return;
+      canvas.style.cursor = "";
+      muscleView?.setHover(null);
+    });
     function endPointer(event) {
       const hit = pointers.delete(event.pointerId);
       if (!pointers.size) stage.classList.remove("na-stage--dragging");
       if (hit && event.type === "pointerup" && !multi && traveled < 5) {
         const piece = view.pick(state, event.clientX, event.clientY);
-        if (piece) choose(piece.id, { piece });
+        if (piece) choose(piece.id, { piece, keepAction: !!state.muscleAction });
       }
     }
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
     canvas.addEventListener("lostpointercapture", endPointer);
+    canvas.addEventListener("dblclick", event => {
+      if (!view) return;
+      const piece = view.pick(state, event.clientX, event.clientY);
+      if (piece) {
+        state.muscleAction = "";
+        const nextMode = state.active === piece.id && state.mode === "region" ? "whole" : "region";
+        state.mode = nextMode;
+        choose(piece.id, { piece, faceStructure: nextMode === "region" });
+      } else if (state.mode !== "whole" || state.zoom !== 1) {
+        state.mode = "whole";
+        state.zoom = 1;
+        updateDetails();
+        draw();
+      }
+    });
     canvas.addEventListener("keydown", event => {
       const { key } = event;
       if (key === " " && heartbeat?.toggle()) {
         event.preventDefault();
         return;
       }
+      if (state.layer === "muscle" && (key === "d" || key === "D")) {
+        event.preventDefault();
+        state.muscleDepth = state.muscleDepth === "deep" ? "surface" : "deep";
+        draw();
+        return;
+      }
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "-", "+", "="].includes(key)) return;
       event.preventDefault();
+      cancelGlide();
       if (key === "-" || key === "+" || key === "=") zoom(key === "-" ? 1 / 1.20 : 1.20);
       else {
         holdBeat();
@@ -1713,9 +1991,11 @@
     updateDetails();
     const stopResize = view && resizeCanvas(canvas, draw);
     return () => {
+      cancelGlide();
       stopResize?.();
       heartbeat?.dispose();
       spineView?.dispose();
+      muscleView?.dispose();
       view?.dispose();
       container.replaceChildren();
     };
@@ -1730,22 +2010,34 @@
     if (!view) return () => canvas.remove();
     const state = { layer: "muscle", active: "", yaw: -.47, pitch: .02, zoom: 1, preview: true };
     const stopResize = resizeCanvas(canvas, () => view.draw(state));
-    let frame;
+    let frame = 0;
+    let timer = 0;
     let tracking = false;
-    let lastFrame = 0;
+    let frameInterval = 65;
+    const stopLoop = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      timer = frame = 0;
+    };
     function render(time) {
-      if (!tracking && time - lastFrame >= 65) {
+      frame = 0;
+      if (!inView || motion.matches || view.paced) return;
+      if (!tracking) {
         state.yaw = -.47 + Math.sin(time * .00058) * .27;
         state.pitch = .02;
+        const start = performance.now();
         view.draw(state);
-        lastFrame = time;
+        const cost = performance.now() - start;
+        frameInterval = cost > 25 ? Math.min(900, Math.round(cost * 5)) : 65;
       }
-      frame = requestAnimationFrame(render);
+      timer = setTimeout(() => {
+        frame = requestAnimationFrame(render);
+      }, frameInterval);
     }
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let inView = true;
     const syncMotion = () => {
-      cancelAnimationFrame(frame);
+      stopLoop();
       if (!view.paced && !motion.matches && inView) frame = requestAnimationFrame(render);
       else view.draw(state);
     };
@@ -1776,7 +2068,7 @@
     return () => {
       observer.disconnect();
       motion.removeEventListener("change", syncMotion);
-      cancelAnimationFrame(frame);
+      stopLoop();
       stopResize();
       view.dispose();
       canvas.remove();
