@@ -32,6 +32,6 @@ test('CHANGELOG.md and dist/data/changelog.js contain identical release and bran
 
   assert.ok(mdEntries.length >= 11);
   assert.deepEqual(win.NSCAChangelog, mdEntries);
-  assert.equal(mdEntries[0].version, 'v1.6.0');
-  assert.equal(mdEntries[0].branch, 'MadeWithGemini4Carbon');
+  assert.equal(mdEntries[0].version, 'v1.7.0');
+  assert.equal(mdEntries[0].branch, 'MadeWithGPT63-Astra');
 });

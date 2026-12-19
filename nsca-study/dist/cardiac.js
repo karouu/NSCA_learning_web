@@ -521,9 +521,17 @@
       <p class="beat-explanation"><strong></strong><span></span></p>`;
     const note=document.createElement('p');
     note.className='beat-note';
-    root.querySelector('.na-instruction').after(note);
     const slider=deck.querySelector('input'),play=deck.querySelector('[data-play]');
     const speed=deck.querySelector('select'),explanation=deck.querySelector('.beat-explanation');
+    const path=deck.querySelector('.beat-path');
+    const compact=root.classList.contains('nsca-anatomy--compact');
+    if(compact){
+      root.querySelector('.na-instruction').after(note);
+    }else{
+      explanation.setAttribute('aria-live','off');
+      root.querySelector('.na-study').before(explanation,path);
+      root.querySelector('.na-note').before(note);
+    }
     const phaseButtons=[...deck.querySelectorAll('[data-phase]')];
     const routeButtons=[...deck.querySelectorAll('[data-route]')];
     const labelButton=deck.querySelector('[data-labels]');
@@ -614,6 +622,7 @@
         enabled=active;
         root.classList.toggle('na-heart',enabled);
         deck.hidden=note.hidden=!enabled;
+        if(!compact)explanation.hidden=path.hidden=!enabled;
         if(enabled){
           phase=undefined;updatePhase();
           // Start beating on entry unless the reader prefers reduced motion.
@@ -640,7 +649,6 @@
         legend.querySelectorAll('[data-oxygen]').forEach(item=>{
           item.hidden=selected!=='both'&&item.dataset.oxygen!==selected;
         });
-        const path=deck.querySelector('.beat-path');
         if(selected==='none'){
           path.textContent=detail?'选择一种血流视图，可回到整体位置。':'观察心房和心室收缩时的轮廓变化。';
           note.textContent='搏动为教学示意。';

@@ -1,0 +1,310 @@
+/* Only the full-page atlas takes over the viewport. Chapter embeds keep their own layout. */
+.atlas-open {
+  --toolbar-height: 56px;
+  --atlas-gap: clamp(12px, 1vw, 20px);
+}
+
+.atlas-open .topbar { display: none; }
+
+.atlas-open .layout {
+  display: flex;
+  align-items: stretch;
+  height: 100dvh;
+  padding-top: var(--toolbar-height);
+  max-width: none;
+}
+
+.atlas-open #sidebar {
+  position: static;
+  flex: 0 0 231px;
+  height: auto;
+  min-width: 0;
+  padding-top: 18px;
+}
+
+.atlas-open #main {
+  flex: 1;
+  min-height: 0;
+  padding: var(--atlas-gap);
+}
+
+.atlas-toolbar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--toolbar-height);
+  max-width: none;
+  padding: 0 var(--atlas-gap);
+  background: #fcfdf8;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  font-size: .86rem;
+}
+
+.atlas-toolbar h1 {
+  margin: 0 4px;
+  font-size: 1.12rem;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+.atlas-toolbar a {
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+  color: #365d48;
+  font-weight: 650;
+}
+
+.atlas-toolbar a:hover { text-decoration: underline; }
+.atlas-hint { color: var(--muted); font-size: .81rem; }
+.atlas-hint::before { content: "/"; margin-right: 12px; color: #93a798; }
+.atlas-toolbar button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px;
+  color: #294c39;
+  background: #edf3e9;
+  border: 1px solid #ceddcc;
+  border-radius: 7px;
+  font-weight: 650;
+}
+
+.atlas-toolbar .atlas-search {
+  margin-left: auto;
+  width: clamp(220px, 19vw, 320px);
+  background: #f7f9f4;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.atlas-toolbar button:hover { background: #e0ebda; }
+.atlas-toolbar button[aria-expanded="true"] { background: #244d39; color: white; border-color: #244d39; }
+
+.atlas-toolbar kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #fffefa;
+  border: 1px solid #d1ddcf;
+  font: 600 .8rem ui-monospace, monospace;
+  margin-left: auto;
+}
+
+#atlas-keys {
+  inset: 50px var(--atlas-gap) auto auto;
+  margin: 0;
+  padding: 16px 18px;
+  background: #fffefa;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px #112a1e29;
+}
+
+#atlas-keys p { display: flex; align-items: center; gap: 28px; margin-top: 9px; }
+#atlas-results { max-height: 52dvh; overflow-y: auto; }
+#atlas-results small { color: var(--sage); margin-right: 12px; }
+#atlas-results button:hover { background: #e9f1e2; }
+
+/* The control rows size to content. The canvas takes all remaining height. */
+#full-model { height: 100%; max-width: none; min-height: 0; }
+#full-model .nsca-anatomy {
+  height: 100%;
+  grid-template:
+    "stage    panel" minmax(0, 1fr)
+    "controls panel" auto / minmax(0, 1fr) clamp(352px, 33%, 520px);
+  column-gap: var(--atlas-gap);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  container-type: inline-size;
+}
+
+#full-model .na-stage {
+  grid-area: stage;
+  min-height: 0;
+  border-radius: 14px 14px 0 0;
+}
+
+#full-model :is(.muscle-deck, .spine-deck, .beat-deck) {
+  grid-area: controls;
+  border-radius: 0 0 14px 14px;
+  padding: 12px 16px 14px;
+  gap: 10px;
+}
+
+#full-model .muscle-actions { gap: 7px; }
+#full-model .muscle-actions button { padding: 6px 11px; font-size: .83rem; }
+#full-model .muscle-depth-modes button { font-size: .85rem; }
+#full-model [data-muscle-depth="deep"]::after { content: "  (D)"; opacity: .8; font-size: .75rem; }
+
+/* The segment buttons carry the color key, leaving the skull clear of overlays. */
+#full-model .spine-legend { display: none; }
+#full-model .spine-segments button { position: relative; }
+#full-model .spine-segments button:not([data-seg-btn="spine"])::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--seg);
+}
+#full-model .beat-deck {
+  display: grid;
+  grid-template:
+    "routes valves" auto
+    "play play" auto
+    "phases phases" auto / 1fr auto;
+  align-items: center;
+}
+
+#full-model .beat-routes { grid-area: routes; }
+#full-model .beat-playback { grid-area: play; }
+#full-model .beat-phases { grid-area: phases; margin: 0; }
+#full-model .beat-valves { grid-area: valves; margin: 0; }
+#full-model .beat-valves > span { flex: 1 0 auto; padding: 5px 9px; }
+#full-model .beat-valves small { display: inline; margin-left: 5px; }
+#full-model .beat-phases button { padding: 5px 0; }
+
+/* One scroll container for the complete reading pane, including the structure list. */
+#full-model .na-panel {
+  grid-area: panel;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scrollbar-width: thin;
+  scrollbar-color: #b4c9ba transparent;
+  padding: 15px;
+  gap: 13px;
+  border: 1px solid #ccdacc;
+  border-radius: 14px;
+  background: #fffefa;
+}
+
+#full-model .na-panel > * { flex: none; }
+#full-model .na-detail {
+  min-height: 0;
+  padding: 16px;
+  background: #edf3e9;
+  border-radius: 10px;
+}
+
+#full-model .na-layer-label { color: #34714c; }
+#full-model .na-detail h3 { margin: 5px 0 8px; font-size: 1.18rem; }
+#full-model .na-detail p { font-size: .9rem; color: #385444; line-height: 1.65; }
+#full-model .na-detail :is(.muscle-cards, .spine-cards) {
+  display: block;
+  margin-top: 12px;
+  border-top: 1px solid #cedeca;
+}
+
+#full-model .na-detail :is(.muscle-card, .spine-card) {
+  padding: 10px 0 0;
+  border: 0;
+  background: none;
+}
+
+#full-model :is(.muscle-card-eyebrow, .spine-card-eyebrow, .beat-explanation strong) {
+  font-size: .85rem;
+  color: #245738;
+}
+
+#full-model .beat-explanation {
+  /* Reserve two lines under the phase title so playback never shifts the controls. */
+  min-height: calc(3lh + 12px);
+  margin: 10px 0;
+  border-top: 1px solid #cbded4;
+  padding-top: 9px;
+}
+
+#full-model .beat-path { margin: 0; }
+#full-model .beat-path [data-oxygen="right"] { color: #175f91; }
+#full-model .beat-path [data-oxygen="left"] { color: #ad433c; }
+
+.na-related { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.na-related a {
+  border: 1px solid #c2d4bd;
+  background: #fcfef8;
+  padding: 5px 9px;
+  font-size: .8rem;
+  font-weight: 650;
+  color: #29573a;
+  border-radius: 6px;
+}
+.na-related a:hover { background: #dcebcf; border-color: #82a07d; }
+
+.na-locate { margin: 5px 0 -4px; font-size: 1rem; letter-spacing: 0; }
+.na-locate small { margin-left: 8px; font-size: .8rem; font-weight: 500; color: var(--muted); }
+#full-model .na-region-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 0;
+  gap: 5px;
+}
+#full-model .na-region-tabs button { padding: 5px 2px; font-size: .78rem; }
+#full-model .na-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  gap: 7px;
+}
+
+#full-model .na-parts button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-height: 38px;
+  background: #f8faf6;
+  padding: 8px 9px;
+  line-height: 1.45;
+  font-weight: 550;
+}
+#full-model .na-parts button[data-role="agonist"] {
+  background: #e5f2e5;
+  border-color: #96bf9e;
+  color: #234732;
+  font-weight: 700;
+}
+#full-model .na-parts small { flex: none; color: #406f50; font-size: .73rem; }
+#full-model .na-parts button:hover { background: #edf3e5; border-color: #7d9b73; }
+#full-model .na-parts button[aria-pressed="true"] {
+  background: #e1efba;
+  border-color: #91ae49;
+  color: #21381f;
+  font-weight: 700;
+}
+#full-model .na-heart--highlighted .na-parts button[aria-pressed="true"] {
+  background: #ffebb8;
+  border-color: #d28e29;
+  color: #533505;
+}
+
+@container (max-width: 1280px) {
+  #full-model .beat-valves small { display: none; }
+  #full-model .muscle-actions button { padding-inline: 8px; }
+}
+
+@container (max-width: 1220px) {
+  #full-model .na-region-tabs { grid-template-columns: repeat(3, 1fr); }
+}
+
+@container (max-width: 1110px) {
+  #full-model .beat-deck {
+    grid-template: "routes" auto "play" auto "phases" auto "valves" auto / 1fr;
+  }
+  #full-model .beat-valves small { display: inline; }
+  #full-model :is(.muscle-deck, .spine-deck, .beat-deck) { padding: 10px 12px; gap: 7px; }
+  #full-model .muscle-actions { gap: 4px; }
+  #full-model .muscle-actions button { padding: 5px 7px; font-size: .78rem; }
+  #full-model .na-panel { padding: 12px; }
+  #full-model .na-detail { padding: 13px; }
+}

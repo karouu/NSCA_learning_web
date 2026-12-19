@@ -1588,6 +1588,7 @@
     const panel = root.querySelector('.na-panel');
     const partsHost = root.querySelector('.na-parts');
     const detailBox = root.querySelector('.na-detail');
+    const compact = root.classList.contains('nsca-anatomy--compact');
 
     // 1. Stage 2D callout canvas, legend badge, and live hover indicator pill
     const marks = document.createElement('canvas');
@@ -1659,7 +1660,7 @@
         </div>
       </div>`;
 
-    let annotate = !root.classList.contains('nsca-anatomy--compact');
+    let annotate = !compact;
     state.muscleDepth ??= 'surface';
     state.muscleAction ??= '';
     state.muscleRegion ??= 'all';
@@ -1673,6 +1674,8 @@
     const anatCopy = deck.querySelector('[data-anatomy-copy]');
     const coachTag = deck.querySelector('[data-coaching-tag]');
     const coachCopy = deck.querySelector('[data-coaching-copy]');
+    const cards = deck.querySelector('.muscle-cards');
+    if (!compact) detailBox.querySelector('.na-related').before(cards);
 
     depthBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1687,23 +1690,34 @@
       draw();
     });
 
+    function selectAction(key) {
+      state.muscleAction = key;
+      state.active = '';
+      state.element = '';
+      state.side = '';
+      state.mode = 'whole';
+      if (!compact) {
+        panel.scrollTop = 0;
+        if (state.muscleRegion !== 'all') {
+          state.muscleRegion = 'all';
+          refreshParts();
+        }
+      }
+      showElements();
+      updateDetails();
+      if (key) {
+        const act = TRAINING_ACTIONS[key];
+        state.zoom = 1;
+        animateTo(act.yaw, act.pitch);
+      } else {
+        draw();
+      }
+    }
+
     actionBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.muscleAction;
-        state.muscleAction = state.muscleAction === key && key !== '' ? '' : key;
-        state.active = '';
-        state.element = '';
-        state.side = '';
-        showElements?.();
-        updateDetails?.();
-        if (state.muscleAction) {
-          const act = TRAINING_ACTIONS[state.muscleAction];
-          state.mode = 'whole';
-          state.zoom = 1;
-          animateTo(act.yaw, act.pitch);
-        } else {
-          draw();
-        }
+        selectAction(state.muscleAction === key ? '' : key);
       });
     });
 
@@ -1716,10 +1730,12 @@
     });
 
     function filterGroups(allIds) {
-      if (state.layer !== 'muscle' || !state.muscleRegion || state.muscleRegion === 'all') return allIds;
       const entry = REGION_FILTERS.find(f => f.key === state.muscleRegion);
-      if (!entry?.groups) return allIds;
-      return allIds.filter(id => entry.groups.includes(id));
+      const ids = entry?.groups ? allIds.filter(id => entry.groups.includes(id)) : allIds;
+      const act = TRAINING_ACTIONS[state.muscleAction];
+      if (compact || !act) return ids;
+      const priority = [...act.agonists, ...act.synergists, ...act.antagonists];
+      return [...new Set([...priority.filter(id => ids.includes(id)), ...ids])];
     }
 
     function ensureRegionIncludes(id) {
@@ -1770,7 +1786,6 @@
       const anyAutoPeel = !state.muscleAction && state.active && state.mode !== 'isolated' &&
         ((selectedPiece && !selectedPiece.isSuperficial) || (!state.element && !!OVERLYING_GROUPS[state.active]));
       const act = state.muscleAction && TRAINING_ACTIONS[state.muscleAction];
-      const info = GROUP_DETAILS[state.active];
 
       // Update stage legend pill & top caption
       if (act) {
@@ -1794,7 +1809,28 @@
           : (state.active && structureCopy(state.active, 'muscle')?.[0]) || '骨骼肌与肌腱图谱';
       }
 
-      // Update structured metadata chips inside .na-detail
+      marks.hidden = !annotate;
+      if (annotate && marks.clientHeight) {
+        paintCallouts(marks, geometry, state, framing(state, marks.clientWidth / marks.clientHeight), elementName, structureCopy);
+      }
+    }
+
+    // Update the reading pane only on selection changes, never during camera redraws.
+    function updateStudy() {
+      cards.hidden = state.layer !== 'muscle';
+      if (cards.hidden) {
+        metaRow.hidden = true;
+        return;
+      }
+      const selectedPiece = state.element ? geometry.ranges.find(r => r.code === state.element) : null;
+      const act = TRAINING_ACTIONS[state.muscleAction];
+      const info = GROUP_DETAILS[state.active];
+      // In the workspace the main description already contains the movement chain
+      // or the selected muscle's individual anatomy.
+      if (!compact) {
+        cards.hidden = !act && !info;
+        anatTag.parentElement.hidden = !!act && !info;
+      }
       if (info) {
         const archText = selectedPiece?.tissue === 'tendon' ? '致密规则胶原纤维束' : info.arch;
         const depthText = selectedPiece
@@ -1802,62 +1838,58 @@
           : info.depth;
         let roleChip = '';
         if (act) {
-          const role = selectedPiece ? actionRole(selectedPiece, state.muscleAction)
-            : (act.agonists.includes(state.active) ? 'agonist'
-              : act.synergists.includes(state.active) ? 'synergist'
-              : act.antagonists.includes(state.active) ? 'antagonist' : 'idle');
+          const role = actionRole(selectedPiece || { layer: 'muscle', id: state.active }, state.muscleAction);
           const roleName = role === 'agonist' ? '原动肌' : role === 'synergist' ? '协同 / 稳定肌'
             : role === 'antagonist' ? '拮抗配对' : '非主要募集';
           roleChip = `<span><b>${act.name}</b>${roleName}</span>`;
         }
         metaRow.innerHTML = `${roleChip}<span><b>构筑</b>${archText}</span><span><b>层次</b>${depthText}</span><span><b>跨越</b>${info.joints}</span>`;
         metaRow.hidden = false;
-      } else if (act) {
+      } else if (act && compact) {
         metaRow.innerHTML = `<span><b>模式</b>${act.badge}</span><span><b>图例</b>红=原动 · 金=协同/稳定 · 青=拮抗</span>`;
         metaRow.hidden = false;
       } else {
         metaRow.hidden = true;
       }
 
-      // Populate dual Anatomy (Origin/Insertion/Action) & NSCA Coaching cards in .muscle-deck
       if (act) {
-        anatTag.textContent = `${act.name} · ${act.badge}`;
-        anatCopy.textContent = act.chain;
-        coachTag.textContent = 'NSCA 生物力学与执教提示';
+        anatTag.textContent = compact ? `${act.name} · ${act.badge}` : act.name;
+        anatCopy.textContent = compact || info ? act.chain : '';
+        coachTag.textContent = compact ? 'NSCA 生物力学与执教提示' : '执教要点';
         coachCopy.textContent = act.coaching;
       } else if (info) {
-        const elemNote = selectedPiece && ELEMENT_NOTES[selectedPiece.canon];
+        const elemNote = compact && selectedPiece && ELEMENT_NOTES[selectedPiece.canon];
         anatTag.textContent = elemNote
           ? `起止与特征 · ${elemNote[0]}`
           : `起止点与功能 · ${info.joints}`;
         anatCopy.textContent = elemNote
           ? `${elemNote[1]}（组起止：起自${info.origin}；止于${info.insertion}。）`
           : `起点：${info.origin}。止点：${info.insertion}。功能：${info.action}`;
-        coachTag.textContent = 'NSCA 训练应用与执教要点';
+        coachTag.textContent = compact ? 'NSCA 训练应用与执教要点' : '训练应用';
         coachCopy.textContent = info.coaching;
-      } else {
+      } else if (compact) {
         anatTag.textContent = '骨骼肌构筑与起止传力';
         anatCopy.textContent = '全图谱涵盖 23 组全身骨骼肌与致密胶原肌腱/腱膜。切换「深层透视」可半透明剥离浅层大肌并直接点选肩袖、菱形肌、竖脊肌、腹直肌、梨状肌、股中间肌与比目鱼肌。';
         coachTag.textContent = 'NSCA 经典动作募集对照';
         coachCopy.textContent = '点击上方深蹲、硬拉、卧推、推举、引体、划船或冲刺跳跃，可在三维人体上直观区分原动肌（珊瑚红）、协同/稳定肌（琥珀金）与拮抗配对肌（青绿）。';
       }
-
-      marks.hidden = !annotate;
-      if (annotate && marks.clientHeight) {
-        paintCallouts(marks, geometry, state, framing(state, marks.clientWidth / marks.clientHeight), elementName, structureCopy);
-      }
     }
 
     return {
       updateOverlay,
+      updateStudy,
+      selectAction,
       filterGroups,
+      groupRole(id) {
+        return actionRole({ layer: 'muscle', id }, state.muscleAction);
+      },
       ensureRegionIncludes,
       setHover,
       actionSummary() {
         const act = state.layer === 'muscle' && state.muscleAction && TRAINING_ACTIONS[state.muscleAction];
         if (!act) return null;
         return {
-          label: '肌肉 · 动作募集对照',
+          label: compact ? '肌肉 · 动作募集对照' : '动作募集 · ' + act.badge,
           title: act.name,
           description: act.chain
         };

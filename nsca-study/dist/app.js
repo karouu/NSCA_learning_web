@@ -79,7 +79,8 @@
         if(!loaded&&!preview){
           const note=document.createElement('p');
           note.textContent='精细图谱未能读取，当前显示基础模型。重新载入页面可重试。';
-          host.prepend(note);
+          const target = options.compact ? host : host.querySelector('.na-panel');
+          target.prepend(note);
         }
       });
     };
@@ -138,8 +139,82 @@
   }
   function focusAlias(s){return ({muscles:'shoulder',skeleton:'spine'})[s]||s;}
   function lab(focus){
-    main.innerHTML=`<div class="crumb"><a href="#home">课程导览</a> / 人体结构</div><div class="page-head"><p class="eyebrow">交互图谱</p><h1>3D 人体结构</h1><p>拖动旋转，缩放观察。点选结构查看位置、功能与训练联系。</p></div><div id="full-model"></div>`;
-    return mountAnatomy($('#full-model'), { focus: focusAlias(focus) });
+    document.body.classList.add('atlas-open');
+    main.innerHTML=`
+      <header class="atlas-toolbar">
+        <button type="button" aria-controls="sidebar" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M8 3v14"/></svg>
+          教材目录
+        </button>
+        <h1>3D 人体工作台</h1>
+        <a href="#home">课程导览</a>
+        <span class="atlas-hint">拖动旋转 · 滚轮缩放 · 双击聚焦</span>
+        <button type="button" class="atlas-search" aria-haspopup="dialog" disabled>
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m12.5 12.5 5 5"/></svg>
+          搜索肌群、动作或结构 <kbd>/</kbd>
+        </button>
+        <button type="button" popovertarget="atlas-keys"><kbd>?</kbd> 快捷键</button>
+        <div id="atlas-keys" popover>
+          <strong>工作台快捷键</strong>
+          <p>搜索动作与结构 <kbd>/</kbd></p>
+          <p>肌肉层切换深层透视 <kbd>D</kbd></p>
+          <p>点选模型后旋转 <kbd>← ↑ ↓ →</kbd></p>
+          <p>点选模型后缩放 <kbd>− / +</kbd></p>
+          <p>点选心脏后播放或暂停 <kbd>空格</kbd></p>
+        </div>
+      </header>
+      <div id="full-model"></div>`;
+    const sidebar = $('#sidebar');
+    const toggle = $('.atlas-toolbar [aria-controls="sidebar"]');
+    sidebar.hidden = true;
+    toggle.onclick = () => {
+      sidebar.hidden = !sidebar.hidden;
+      toggle.setAttribute('aria-expanded', String(!sidebar.hidden));
+    };
+    const searchButton = $('.atlas-search');
+    const stop = mountAnatomy($('#full-model'), {
+      focus: focusAlias(focus),
+      onSearchReady(items) {
+        searchButton.disabled = false;
+        searchButton.onclick = () => openAtlasSearch(items);
+      }
+    });
+    return () => {
+      stop();
+      $('#atlas-search-dialog').close();
+      $('#atlas-query').oninput = null;
+      $('#atlas-results').replaceChildren();
+      sidebar.hidden = false;
+      document.body.classList.remove('atlas-open');
+    };
+  }
+
+  function openAtlasSearch(items) {
+    const dialog = $('#atlas-search-dialog');
+    const input = $('#atlas-query');
+    const results = $('#atlas-results');
+    input.value = '';
+    input.oninput = () => {
+      const term = input.value.trim().toLowerCase();
+      const hits = items.filter(item => item.name.toLowerCase().includes(term));
+      results.replaceChildren(...hits.map(item => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'search-item';
+        button.innerHTML = `<small>${esc(item.category)}</small> ${esc(item.name)}`;
+        button.onclick = () => {
+          dialog.close();
+          item.select();
+          $('#full-model .na-canvas').focus({preventScroll:true});
+        };
+        return button;
+      }));
+      if (!hits.length) results.textContent = '没有找到匹配的动作或结构。';
+      results.scrollTop = 0;
+    };
+    input.oninput();
+    dialog.showModal();
+    input.focus();
   }
 
   const quizPages = window.NSCAQuizPages.create({
@@ -211,7 +286,25 @@
   function openSearch(){search();$('#search-dialog').showModal();$('#search-input').focus();}
   $('#open-search').onclick=openSearch;$('#search-input').oninput=search;$('#open-index').onclick=()=>$('#index-dialog').showModal();
   for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close();});
-  document.addEventListener('keydown',e=>{if(e.key==='/'&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();openSearch();}});
+  $('#atlas-query').onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) $('#atlas-results button')?.click();
+  };
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') ||
+        /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    const atlas = activeRoute.page === 'anatomy';
+    if (e.key === '/') {
+      e.preventDefault();
+      if (atlas) $('.atlas-search').click();
+      else openSearch();
+    } else if (atlas && e.key === '?') {
+      $('#atlas-keys').togglePopover();
+    } else if (atlas && e.key.toLowerCase() === 'd' && !e.defaultPrevented && !e.repeat) {
+      const deep = $('#full-model .na-muscle [data-muscle-depth="deep"]');
+      if (deep?.getAttribute('aria-pressed') === 'true') $('#full-model [data-muscle-depth="surface"]').click();
+      else deep?.click();
+    }
+  });
   document.addEventListener('click',e=>{
     const el=e.target.closest('button,a');if(!el)return;
     if(el.closest('#search-dialog,#index-dialog')&&(el.matches('a')||el.dataset.video))el.closest('dialog').close();

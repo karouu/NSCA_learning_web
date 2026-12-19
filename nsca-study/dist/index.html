@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="chapter-layouts.css?v=26c">
   <link rel="stylesheet" href="site-shell.css?v=1.6.0">
   <link rel="stylesheet" href="sources.css?v=1.3.0">
+  <link rel="stylesheet" href="atlas-workspace.css?v=1.7.0">
   <script defer src="data/chapters.js"></script>
   <script defer src="data/motions.js"></script>
   <script defer src="data/videos.js"></script>
@@ -27,10 +28,10 @@
   <script defer src="data/quiz-e.js"></script>
   <script defer src="data/quiz-f.js"></script>
   <script defer src="data/practice-items.js?v=26b"></script>
-  <script defer src="cardiac.js?v=1.4.0"></script>
-  <script defer src="spine.js?v=1.5.0"></script>
-  <script defer src="muscles.js?v=1.6.0"></script>
-  <script defer src="anatomy.js?v=1.6.0"></script>
+  <script defer src="cardiac.js?v=1.7.0"></script>
+  <script defer src="spine.js?v=1.7.0"></script>
+  <script defer src="muscles.js?v=1.7.0"></script>
+  <script defer src="anatomy.js?v=1.7.0"></script>
   <script defer src="science-motion.js"></script>
   <script defer src="movement-scenes.js?v=26b"></script>
   <script defer src="motion.js?v=26b"></script>
@@ -42,8 +43,8 @@
   <script defer src="chapter-layouts.js?v=1.4.2"></script>
   <script defer src="video-player.js"></script>
   <script defer src="sources.js?v=1.3.0"></script>
-  <script defer src="app.js?v=1.4.2"></script>
-  <script defer src="data/changelog.js?v=1.6.0"></script>
+  <script defer src="app.js?v=1.7.0"></script>
+  <script defer src="data/changelog.js?v=1.7.0"></script>
   <script defer src="site-shell.js?v=1.6.0"></script>
 </head>
 <body>
@@ -83,6 +84,11 @@
     <label class="sr-only" for="search-input">章节、概念或视频</label>
     <input type="search" id="search-input" placeholder="搜索深蹲、能量系统、心率…" autocomplete="off">
     <div id="search-results"></div>
+  </div></dialog>
+  <dialog id="atlas-search-dialog" aria-labelledby="atlas-search-title"><div class="dialog-wrap">
+    <div class="dialog-head"><h2 id="atlas-search-title">搜索 3D 人体图谱</h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>
+    <input type="search" id="atlas-query" aria-label="肌群、动作或结构" placeholder="搜索股四头肌、深蹲、腰椎、主动脉…" autocomplete="off">
+    <div id="atlas-results"></div>
   </div></dialog>
   <dialog id="index-dialog"><div class="dialog-wrap">
     <div class="dialog-head"><h2>教材目录</h2><form method="dialog"><button class="close" aria-label="关闭">×</button></form></div>

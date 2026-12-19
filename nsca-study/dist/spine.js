@@ -1086,6 +1086,9 @@
     const osteoCopy = deck.querySelector('[data-osteology-copy]');
     const nerveTag = deck.querySelector('[data-nerve-tag]');
     const nerveCopy = deck.querySelector('[data-nerve-copy]');
+    const cards = deck.querySelector('.spine-cards');
+    const compact = root.classList.contains('nsca-anatomy--compact');
+    if (!compact) root.querySelector('.na-related').before(cards);
 
     state.nerveMode ??= 'all';
     state.canalSeeThrough ??= false;
@@ -1177,7 +1180,7 @@
     function updateOverlay() {
       const active = state.layer === 'bone';
       root.classList.toggle('na-bone', active);
-      deck.hidden = !active;
+      deck.hidden = cards.hidden = !active;
       if (!active) {
         marks.hidden = true;
         legend.hidden = true;
@@ -1216,10 +1219,14 @@
 
       // Populate dual osteology & spinal-nerve summary cards.
       const noteKey = selectedRange && (LEVEL_NOTES[selectedRange.code] ? selectedRange.code : LEVEL_NOTES[selectedRange.level] ? selectedRange.level : '');
+      if (!compact) {
+        cards.hidden = !inSpineContext;
+        osteoTag.parentElement.hidden = !!noteKey;
+      }
       if (noteKey) {
         const [heading, detail] = LEVEL_NOTES[noteKey];
         osteoTag.textContent = `${reg.short} · ${heading}`;
-        osteoCopy.textContent = detail;
+        osteoCopy.textContent = compact ? detail : '';
         nerveTag.textContent = `${reg.badge} · 训练与临床提示`;
         nerveCopy.textContent = reg.clinical;
       } else {

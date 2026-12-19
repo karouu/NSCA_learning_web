@@ -1519,7 +1519,7 @@
   const reverse = new Set(["back", "lats", "spine", "cervical", "thoracic", "lumbar", "sacrum", "spinalNerves", "triceps", "hip", "hamstrings", "popliteus", "calf", "cardiacVeins"]);
   const spineAngles = { spine: Math.PI - .34, cervical: Math.PI - .38, thoracic: Math.PI - .38, lumbar: Math.PI - .38, sacrum: Math.PI - .32, spinalNerves: Math.PI - .48 };
 
-  function mount(container, { focus, compact = false } = {}) {
+  function mount(container, { focus, compact = false, onSearchReady } = {}) {
     geometry ??= readAtlas();
     const groups = geometry.atlas ? atlasGroups : layerParts;
     const key = String(focus || "").toLowerCase();
@@ -1571,7 +1571,7 @@
           </div>
         </div>
         <div class="na-panel">
-          <div class="na-instruction">拖动旋转，点选模型可辨认具体结构，双击可在局部放大与整体间切换。</div>
+          ${compact ? '<div class="na-instruction">拖动旋转，点选模型可辨认具体结构，双击可在局部放大与整体间切换。</div>' : ''}
           <article class="na-detail" aria-live="polite">
             <span class="na-layer-label" data-na-label></span>
             <h3 data-na-title></h3>
@@ -1584,7 +1584,9 @@
                 <button type="button" data-na-mode="isolated">单独观察</button>
               </div>
             </div>
+            ${compact ? '' : '<nav class="na-related" aria-label="关联学习"><a data-chapter></a><a data-practice>本章测验 ↗</a></nav>'}
           </article>
+          ${compact ? '' : '<h2 class="na-locate"></h2>'}
           <div class="na-parts" aria-label="可查看的结构"></div>
           <details class="na-note"><summary>图谱来源与显示说明</summary>
             <p>模型基于 BodyParts3D 4.0 数据并补充背阔肌、胸腰筋膜、深层腹直肌及三维脊神经。色调用来区分相邻肌肉、肌腱/腱膜移形与动作募集角色，肌束纹理与沟裂遮蔽用于示意走向和层次体积。</p>
@@ -1598,6 +1600,9 @@
     const label = container.querySelector("[data-na-label]");
     const title = container.querySelector("[data-na-title]");
     const description = container.querySelector("[data-na-description]");
+    const panel = container.querySelector(".na-panel");
+    const locate = panel.querySelector(".na-locate");
+    const related = panel.querySelector(".na-related");
     const parts = container.querySelector(".na-parts");
     const study = container.querySelector(".na-study");
     const elementSelect = container.querySelector("[data-na-element]");
@@ -1724,7 +1729,7 @@
       const [heading, detail] = actionNote
         ? [actionNote.title, actionNote.description]
         : structureCopy(state.active, state.layer) || {
-            muscle: ["选择一个肌群或动作模式", "点选三维模型或右侧肌群可查看肌腹与肌腱层次、起止点及训练功能；也可在下方切换深层透视或经典动作募集对照。"],
+            muscle: ["选择肌群或训练动作", "点选模型或列表中的肌群，查看起止点和训练功能。选择模型下方的动作，对照原动肌、协同肌和拮抗肌。"],
             bone: ["选择脊柱节段、脊神经或骨骼", "可按颈椎、胸椎、腰椎、骶尾段查看椎骨与 31 对脊神经分布，或点选任意骨骼观察关节构成。"],
             cardiac: ["选择心脏或大血管", "沿着心房、心室和大血管的连接，追踪体循环与肺循环的血流方向。"]
           }[state.layer];
@@ -1733,6 +1738,18 @@
       if (actionNote) label.textContent = actionNote.label;
       else if (selected) label.textContent = heading + (selected.name === elementName(selected) ? "" : " / " + selected.name);
       description.textContent = specificNote ? specificNote[1] : detail;
+      muscleView?.updateStudy();
+      if (!compact) {
+        if (state.layer === "muscle" && parts.dataset.action !== state.muscleAction) showParts();
+        const action = state.layer === "muscle" && state.muscleAction;
+        const [chapter, name] = action
+          ? (action === "sprint" ? [17, "增强式与速度训练"] : [13, "抗阻训练技术"])
+          : (state.layer === "cardiac" ? [2, "心血管呼吸系统"] : [1, "肌肉与骨骼系统"]);
+        const link = related.querySelector("[data-chapter]");
+        link.textContent = `第 ${chapter} 章 · ${name} ↗`;
+        link.href = "#chapter/" + chapter;
+        related.querySelector("[data-practice]").href = "#quiz/" + chapter;
+      }
       container.querySelectorAll("[data-na-layer]").forEach(button => {
         button.setAttribute("aria-pressed", button.dataset.naLayer === state.layer);
       });
@@ -1742,14 +1759,33 @@
     }
 
     function showParts() {
+      parts.dataset.action = state.layer === "muscle" ? state.muscleAction : "";
+      if (locate) locate.textContent = {
+        muscle: "身体分区", bone: "骨骼与脊神经", cardiac: "心脏与血管"
+      }[state.layer];
       const list = state.layer === "muscle" && muscleView
         ? muscleView.filterGroups(groups[state.layer])
         : groups[state.layer];
+      if (locate) {
+        const count = document.createElement("small");
+        count.textContent = list.length + (state.layer === "muscle" ? " 组肌群" : " 处结构");
+        locate.append(count);
+      }
       parts.replaceChildren(...list.map(id => {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.naPart = id;
         button.textContent = structureCopy(id, state.layer)[0];
+        if (!compact && parts.dataset.action) {
+          const role = muscleView.groupRole(id);
+          const name = { agonist: "原动", synergist: "协同", antagonist: "拮抗" }[role];
+          if (name) {
+            const badge = document.createElement("small");
+            badge.textContent = name;
+            button.dataset.role = role;
+            button.append(badge);
+          }
+        }
         return button;
       }));
       parts.querySelectorAll("button").forEach(button => {
@@ -1760,6 +1796,7 @@
     function choose(id, { faceStructure = false, piece, highlight = true, keepAction = false } = {}) {
       heartbeat?.pause();
       cancelGlide();
+      if (!compact) panel.scrollTop = 0;
       state.active = id;
       state.element = piece?.code || "";
       state.spineLevel = piece?.level || "";
@@ -1838,21 +1875,41 @@
       draw();
     }
 
-    container.querySelector(".na-tabs").addEventListener("click", event => {
-      const tab = event.target.closest("[data-na-layer]");
-      if (!tab || tab.dataset.naLayer === state.layer) return;
+    function switchLayer(layer) {
       cancelGlide();
-      state.layer = tab.dataset.naLayer;
+      state.layer = layer;
       state.mode = "whole";
       state.zoom = 1;
       state.pitch = 0;
       state.hoverCode = "";
       showParts();
+    }
+    container.querySelector(".na-tabs").addEventListener("click", event => {
+      const tab = event.target.closest("[data-na-layer]");
+      if (!tab || tab.dataset.naLayer === state.layer) return;
+      switchLayer(tab.dataset.naLayer);
       choose(state.layer === "cardiac" ? "heart" : state.layer === "bone" ? "spine" : "", { faceStructure: true, highlight: false });
     });
+    if (onSearchReady) {
+      const actions = muscleView ? Object.entries(window.NSCAMuscles.TRAINING_ACTIONS).map(([key, action]) => ({
+        category: "动作", name: action.name,
+        select() {
+          switchLayer("muscle");
+          muscleView.selectAction(key);
+        }
+      })) : [];
+      const targets = Object.entries(groups).flatMap(([layer, ids]) => ids.map(id => ({
+        category: layerNames[layer], name: structureCopy(id, layer)[0],
+        select() {
+          switchLayer(layer);
+          choose(id, { faceStructure: true });
+        }
+      })));
+      onSearchReady([...actions, ...targets]);
+    }
     parts.addEventListener("click", event => {
       const button = event.target.closest("[data-na-part]");
-      if (button) choose(button.dataset.naPart, { faceStructure: true });
+      if (button) choose(button.dataset.naPart, { faceStructure: true, keepAction: !compact });
     });
     container.querySelector(".na-tools").addEventListener("click", event => {
       const action = event.target.closest("[data-na-action]")?.dataset.naAction;
@@ -1956,6 +2013,7 @@
       }
     });
     canvas.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const { key } = event;
       if (key === " " && heartbeat?.toggle()) {
         event.preventDefault();
@@ -1963,6 +2021,7 @@
       }
       if (state.layer === "muscle" && (key === "d" || key === "D")) {
         event.preventDefault();
+        if (event.repeat) return;
         state.muscleDepth = state.muscleDepth === "deep" ? "surface" : "deep";
         draw();
         return;
@@ -1981,7 +2040,7 @@
       }
     });
     canvas.addEventListener("wheel", event => {
-      if (!(event.ctrlKey || document.activeElement === canvas)) return;
+      if (compact && !(event.ctrlKey || document.activeElement === canvas)) return;
       event.preventDefault();
       zoom(Math.exp(-event.deltaY * .0016));
     }, { passive: false });
