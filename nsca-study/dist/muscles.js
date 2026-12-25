@@ -546,7 +546,31 @@
     return ['fusiform', 5.4, 0.152];
   }
 
-  function principalAxes(range, points) {
+  // True anatomical fiber directions (in left-side x >= 0 space) for multi-slip and broad sheet muscles
+  // whose overall bounding-box axis diverges from the physiological line of pull.
+  const ANATOMICAL_FIBER_AXES = {
+    'serratus anterior': [0.16, -0.34, 0.93],
+    'external oblique': [-0.50, -0.68, 0.54],
+    'ascending part of trapezius': [0.58, 0.79, 0.18],
+    'latissimus dorsi': [0.58, 0.76, 0.28],
+    'pectoralis minor': [0.38, 0.76, -0.52],
+    'gluteus maximus': [0.64, -0.62, 0.45],
+    'rhomboid major': [0.76, -0.56, -0.32],
+    'rhomboid minor': [0.78, -0.55, -0.30]
+  };
+
+  const ARCH_CODES = {
+    fusiform: 1,
+    bipennate: 2,
+    multipennate: 3,
+    unipennate: 4,
+    convergent: 5,
+    flat: 6,
+    parallel: 7,
+    tendon: 8
+  };
+
+  function principalAxes(range, points, canon, arch) {
     const mirror = range.side === 'right' ? -1 : 1;
     const center = range.min.map((v, i) => (v + range.max[i]) / 2);
     const cov = new Float64Array(9);
@@ -562,48 +586,230 @@
       cov[1] * x + cov[4] * y + cov[5] * z,
       cov[2] * x + cov[5] * y + cov[8] * z
     ];
-    let lengthAxis = [0.36, 0.78, 0.45];
-    for (let k = 0; k < 10; k++) lengthAxis = norm(mul(lengthAxis));
-    if (Math.hypot(...lengthAxis) < 0.9) lengthAxis = [0, 1, 0];
-    const dom = Math.abs(lengthAxis[0]) > Math.abs(lengthAxis[1]) && Math.abs(lengthAxis[0]) > Math.abs(lengthAxis[2])
-      ? 0 : Math.abs(lengthAxis[2]) > Math.abs(lengthAxis[1]) ? 2 : 1;
-    if (lengthAxis[dom] < 0) lengthAxis = lengthAxis.map(v => -v);
-    const viewAxis = Math.abs(lengthAxis[2]) < 0.8 ? [0, 0, 1] : [0, 1, 0];
-    const widthAxis = norm(cross(lengthAxis, viewAxis));
+    let e1 = [0.36, 0.78, 0.45];
+    for (let k = 0; k < 10; k++) e1 = norm(mul(e1));
+    if (Math.hypot(...e1) < 0.9) e1 = [0, 1, 0];
+    const dom = Math.abs(e1[0]) > Math.abs(e1[1]) && Math.abs(e1[0]) > Math.abs(e1[2])
+      ? 0 : Math.abs(e1[2]) > Math.abs(e1[1]) ? 2 : 1;
+    if (e1[dom] < 0) e1 = e1.map(v => -v);
+
+    // Smallest covariance eigenvector e3 (via shifted matrix lambda1*I - cov) captures the thin sheet normal.
+    const ce1 = mul(e1);
+    const lambda1 = e1[0] * ce1[0] + e1[1] * ce1[1] + e1[2] * ce1[2];
+    let e3 = [-0.61, 0.23, 0.76];
+    for (let k = 0; k < 10; k++) {
+      const c = mul(e3);
+      e3 = norm([lambda1 * e3[0] - c[0], lambda1 * e3[1] - c[1], lambda1 * e3[2] - c[2]]);
+    }
+    const ce3 = mul(e3);
+    const lambda3 = Math.max(0, e3[0] * ce3[0] + e3[1] * ce3[1] + e3[2] * ce3[2]);
+    const lambda2 = Math.max(0, cov[0] + cov[4] + cov[8] - lambda1 - lambda3);
+
+    const override = canon && ANATOMICAL_FIBER_AXES[canon];
+    const lengthAxis = override ? norm(override) : e1;
+    const useSheetNormal = (Boolean(override) || arch === 'flat' || arch === 'convergent') &&
+      lambda2 > lambda3 * 1.65 && Math.hypot(...cross(lengthAxis, e3)) > 0.28;
+    const normalAxis = useSheetNormal ? e3 : (Math.abs(lengthAxis[2]) < 0.8 ? [0, 0, 1] : [0, 1, 0]);
+    const widthAxis = norm(cross(lengthAxis, normalAxis));
     return [lengthAxis, widthAxis, norm(cross(widthAxis, lengthAxis))];
   }
 
-  function smoothSheetNormals({ points, indices }, { pointStart, pointEnd, first, count }) {
-    for (let p = pointStart; p < pointEnd; p += 6) {
-      if (points[p] * points[p + 3] + points[p + 2] * points[p + 5] < 0) {
-        points[p + 3] *= -1; points[p + 4] *= -1; points[p + 5] *= -1;
+  // Deduplicate collapsed two-sided triangles and upgrade quantized Int8 BodyParts3D normals to smooth,
+  // rim-depinched Float32 vertex normals across all muscle and tendon meshes.
+  function cleanMuscleMeshes(model) {
+    const { points, elements, indices, ranges } = model;
+    if (!elements) return;
+
+    const Y_BINS = 32, yMin = -0.4, yMax = 8.2;
+    const midZSum = new Float64Array(Y_BINS), midZCnt = new Uint32Array(Y_BINS);
+    for (const r of ranges) {
+      if (r.layer !== 'bone' || r.isNerve) continue;
+      for (let p = r.pointStart; p < r.pointEnd; p += 18) {
+        if (Math.abs(points[p]) > 0.24) continue;
+        const bi = clamp(Math.round((points[p + 1] - yMin) / (yMax - yMin) * (Y_BINS - 1)), 0, Y_BINS - 1);
+        midZSum[bi] += points[p + 2];
+        midZCnt[bi]++;
       }
     }
-    const sums = new Float32Array((pointEnd - pointStart) / 2);
-    for (let pass = 0; pass < 3; pass++) {
-      sums.fill(0);
-      for (let t = first; t < first + count; t += 3) {
-        const a = indices[t], b = indices[t + 1], c = indices[t + 2];
-        for (let k = 0; k < 3; k++) {
-          const n = points[a + 3 + k] + points[b + 3 + k] + points[c + 3 + k];
-          sums[(a - pointStart) / 2 + k] += n;
-          sums[(b - pointStart) / 2 + k] += n;
-          sums[(c - pointStart) / 2 + k] += n;
+    const midZ = new Float32Array(Y_BINS);
+    for (let b = 0; b < Y_BINS; b++) midZ[b] = midZCnt[b] ? midZSum[b] / midZCnt[b] : (b > 0 ? midZ[b - 1] : 0);
+    const bodyCenterZ = y => {
+      const f = clamp((y - yMin) / (yMax - yMin) * (Y_BINS - 1), 0, Y_BINS - 1);
+      const b0 = Math.floor(f), b1 = Math.min(Y_BINS - 1, b0 + 1);
+      return midZ[b0] + (midZ[b1] - midZ[b0]) * (f - b0);
+    };
+
+    for (const r of ranges) {
+      if (r.layer !== 'muscle' || r.sculpted || !r.count) continue;
+      const canon = canonical(r.name || r.id);
+      const n = (r.pointEnd - r.pointStart) / 6;
+      const base = r.pointStart;
+      const triCap = (r.count / 3) | 0;
+
+      // 1. Flat Int32 open-addressed chain table deduplicates identical & opposite-winding collapsed triangles.
+      let bucketSize = 16;
+      while (bucketSize < triCap * 2) bucketSize <<= 1;
+      const mask = bucketSize - 1;
+      const head = new Int32Array(bucketSize).fill(-1);
+      const next = new Int32Array(triCap);
+      const keysLo = new Uint16Array(triCap), keysMid = new Uint16Array(triCap), keysHi = new Uint16Array(triCap);
+      const outTris = new Uint16Array(r.count);
+      let uniqueCount = 0;
+
+      for (let t = r.first; t < r.first + r.count; t += 3) {
+        const a = elements[t], b = elements[t + 1], c = elements[t + 2];
+        if (a === b || b === c || a === c) continue;
+        const lo = a < b ? (a < c ? a : c) : (b < c ? b : c);
+        const hi = a > b ? (a > c ? a : c) : (b > c ? b : c);
+        const mid = a + b + c - lo - hi;
+        const h = ((lo * 73856093) ^ (mid * 19349663) ^ (hi * 83492791)) & mask;
+        let hit = head[h];
+        while (hit !== -1) {
+          if (keysLo[hit] === lo && keysMid[hit] === mid && keysHi[hit] === hi) break;
+          hit = next[hit];
+        }
+        if (hit === -1) {
+          const slot = uniqueCount++;
+          keysLo[slot] = lo; keysMid[slot] = mid; keysHi[slot] = hi;
+          next[slot] = head[h]; head[h] = slot;
+          outTris[slot * 3] = a; outTris[slot * 3 + 1] = b; outTris[slot * 3 + 2] = c;
+        } else {
+          //Collapsed two-sided face: keep the winding whose normal points outward from the body midline.
+          const pa = base + a * 6, pb = base + b * 6, pc = base + c * 6;
+          const ux = points[pb] - points[pa], uy = points[pb + 1] - points[pa + 1], uz = points[pb + 2] - points[pa + 2];
+          const vx = points[pc] - points[pa], vy = points[pc + 1] - points[pa + 1], vz = points[pc + 2] - points[pa + 2];
+          const fnx = uy * vz - uz * vy, fnz = ux * vy - uy * vx;
+          const cx = (points[pa] + points[pb] + points[pc]) / 3;
+          const cy = (points[pa + 1] + points[pb + 1] + points[pc + 1]) / 3;
+          const cz = (points[pa + 2] + points[pb + 2] + points[pc + 2]) / 3 - bodyCenterZ(cy);
+          if (fnx * cx + fnz * cz > 0) {
+            outTris[hit * 3] = a; outTris[hit * 3 + 1] = b; outTris[hit * 3 + 2] = c;
+          }
         }
       }
-      for (let p = pointStart, i = 0; p < pointEnd; p += 6, i += 3) {
-        const len = Math.hypot(sums[i], sums[i + 1], sums[i + 2]);
-        if (len > 0) {
-          points[p + 3] = sums[i] / len;
-          points[p + 4] = sums[i + 1] / len;
-          points[p + 5] = sums[i + 2] / len;
+      const newCount = uniqueCount * 3;
+      for (let k = 0; k < newCount; k++) {
+        elements[r.first + k] = outTris[k];
+        indices[r.first + k] = base + 6 * outTris[k];
+      }
+      r.count = newCount;
+
+      // 2. Thin envelope sheets: orient normals outward from body midline and smooth in Float32.
+      const isSheet = canon === 'external oblique' || canon === 'platysma' || canon === 'iliotibial tract';
+      if (isSheet) {
+        for (let p = base; p < r.pointEnd; p += 6) {
+          const cz = canon === 'platysma' ? 0 : bodyCenterZ(points[p + 1]);
+          if (points[p] * points[p + 3] + (points[p + 2] - cz) * points[p + 5] < 0) {
+            points[p + 3] *= -1; points[p + 4] *= -1; points[p + 5] *= -1;
+          }
         }
+        const sums = new Float32Array(n * 3);
+        for (let pass = 0; pass < 4; pass++) {
+          sums.fill(0);
+          for (let k = 0; k < newCount; k += 3) {
+            const a = outTris[k], b = outTris[k + 1], c = outTris[k + 2];
+            const pa = base + a * 6, pb = base + b * 6, pc = base + c * 6;
+            for (let axis = 0; axis < 3; axis++) {
+              const s = points[pa + 3 + axis] + points[pb + 3 + axis] + points[pc + 3 + axis];
+              sums[a * 3 + axis] += s; sums[b * 3 + axis] += s; sums[c * 3 + axis] += s;
+            }
+          }
+          for (let v = 0; v < n; v++) {
+            const len = Math.hypot(sums[v * 3], sums[v * 3 + 1], sums[v * 3 + 2]);
+            if (len > 0) {
+              const p = base + v * 6;
+              points[p + 3] = sums[v * 3] / len;
+              points[p + 4] = sums[v * 3 + 1] / len;
+              points[p + 5] = sums[v * 3 + 2] / len;
+            }
+          }
+        }
+        continue;
+      }
+
+      // 3. Volumetric muscles & tendons: recompute Float32 area-weighted normals, de-pinch thin borders, and polish.
+      const sumN = new Float32Array(n * 3);
+      const areaSum = new Float32Array(n);
+      for (let k = 0; k < newCount; k += 3) {
+        const a = outTris[k], b = outTris[k + 1], c = outTris[k + 2];
+        const pa = base + a * 6, pb = base + b * 6, pc = base + c * 6;
+        const ux = points[pb] - points[pa], uy = points[pb + 1] - points[pa + 1], uz = points[pb + 2] - points[pa + 2];
+        const vx = points[pc] - points[pa], vy = points[pc + 1] - points[pa + 1], vz = points[pc + 2] - points[pa + 2];
+        const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+        const fl = Math.hypot(fx, fy, fz);
+        if (fl < 1e-11) continue;
+        sumN[a * 3] += fx; sumN[a * 3 + 1] += fy; sumN[a * 3 + 2] += fz; areaSum[a] += fl;
+        sumN[b * 3] += fx; sumN[b * 3 + 1] += fy; sumN[b * 3 + 2] += fz; areaSum[b] += fl;
+        sumN[c * 3] += fx; sumN[c * 3 + 1] += fy; sumN[c * 3 + 2] += fz; areaSum[c] += fl;
+      }
+
+      const clean = new Float32Array(n * 3);
+      const confident = new Uint8Array(n);
+      for (let v = 0; v < n; v++) {
+        const p = base + v * 6;
+        const sx = sumN[v * 3], sy = sumN[v * 3 + 1], sz = sumN[v * 3 + 2];
+        const sl = Math.hypot(sx, sy, sz);
+        const tot = areaSum[v];
+        if (tot > 0 && sl >= 0.60 * tot) {
+          clean[v * 3] = sx / sl; clean[v * 3 + 1] = sy / sl; clean[v * 3 + 2] = sz / sl;
+          confident[v] = 1;
+        } else {
+          // Pinched rim vertex where outer and inner triangles cancelled: seed outward from body midline.
+          let nx = points[p + 3], ny = points[p + 4], nz = points[p + 5];
+          const cz = bodyCenterZ(points[p + 1]);
+          if (nx * points[p] + nz * (points[p + 2] - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          clean[v * 3] = nx / nl; clean[v * 3 + 1] = ny / nl; clean[v * 3 + 2] = nz / nl;
+        }
+      }
+
+      const acc = new Float32Array(n * 3);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let v = 0; v < n; v++) {
+          const w = confident[v] ? 2.6 : 0.35;
+          acc[v * 3] = clean[v * 3] * w;
+          acc[v * 3 + 1] = clean[v * 3 + 1] * w;
+          acc[v * 3 + 2] = clean[v * 3 + 2] * w;
+        }
+        for (let k = 0; k < newCount; k += 3) {
+          const i0 = outTris[k], i1 = outTris[k + 1], i2 = outTris[k + 2];
+          for (let e = 0; e < 3; e++) {
+            const u = e === 0 ? i0 : e === 1 ? i1 : i2;
+            const w = e === 0 ? i1 : e === 1 ? i2 : i0;
+            const d = clean[u * 3] * clean[w * 3] + clean[u * 3 + 1] * clean[w * 3 + 1] + clean[u * 3 + 2] * clean[w * 3 + 2];
+            if (d > 0.32) {
+              acc[u * 3] += clean[w * 3]; acc[u * 3 + 1] += clean[w * 3 + 1]; acc[u * 3 + 2] += clean[w * 3 + 2];
+              acc[w * 3] += clean[u * 3]; acc[w * 3 + 1] += clean[u * 3 + 1]; acc[w * 3 + 2] += clean[u * 3 + 2];
+            } else if (!confident[u] && confident[w]) {
+              const pw = base + w * 6;
+              if (clean[w * 3] * points[pw] + clean[w * 3 + 2] * (points[pw + 2] - bodyCenterZ(points[pw + 1])) >= -0.02) {
+                acc[u * 3] += clean[w * 3]; acc[u * 3 + 1] += clean[w * 3 + 1]; acc[u * 3 + 2] += clean[w * 3 + 2];
+              }
+            } else if (!confident[w] && confident[u]) {
+              const pu = base + u * 6;
+              if (clean[u * 3] * points[pu] + clean[u * 3 + 2] * (points[pu + 2] - bodyCenterZ(points[pu + 1])) >= -0.02) {
+                acc[w * 3] += clean[u * 3]; acc[w * 3 + 1] += clean[u * 3 + 1]; acc[w * 3 + 2] += clean[u * 3 + 2];
+              }
+            }
+          }
+        }
+        for (let v = 0; v < n; v++) {
+          const l = Math.hypot(acc[v * 3], acc[v * 3 + 1], acc[v * 3 + 2]);
+          if (l > 1e-6) {
+            clean[v * 3] = acc[v * 3] / l; clean[v * 3 + 1] = acc[v * 3 + 1] / l; clean[v * 3 + 2] = acc[v * 3 + 2] / l;
+          }
+        }
+      }
+
+      for (let v = 0; v < n; v++) {
+        const p = base + v * 6;
+        points[p + 3] = clean[v * 3]; points[p + 4] = clean[v * 3 + 1]; points[p + 5] = clean[v * 3 + 2];
       }
     }
   }
 
   // Build smooth closed two-sided 3D sheet mesh from a (rows x cols) [x, y, z, thickness] grid.
-  function buildSheetMesh(grid, flipSide) {
+  function buildSheetMesh(grid, flipSide, zLimit = null) {
     const rows = grid.length;
     const cols = grid[0].length;
     const countSide = rows * cols;
@@ -654,6 +860,13 @@
         pos[idxInner * 3] = x - n[0] * h * 0.25;
         pos[idxInner * 3 + 1] = gy - n[1] * h * 0.25;
         pos[idxInner * 3 + 2] = gz - n[2] * h * 0.25;
+
+        // Keep a deep sheet tucked beneath the overlying surface (e.g. the rectus sheath).
+        if (zLimit) {
+          const ceiling = zLimit(gx, gy);
+          if (pos[idxOuter * 3 + 2] > ceiling) pos[idxOuter * 3 + 2] = ceiling;
+          pos[idxInner * 3 + 2] = Math.min(pos[idxInner * 3 + 2], pos[idxOuter * 3 + 2] - 0.0015);
+        }
       }
     }
 
@@ -893,6 +1106,47 @@
       });
     });
 
+    // Outer surface of the anterior rectus sheath on a fine (y, |x|) grid. The deep rectus must stay
+    // beneath it; otherwise its bellies pierce the sheath as torn red patches in close-up views.
+    const CEIL_Y0 = 3.96, CEIL_DY = 0.04, CEIL_NY = 52, CEIL_DX = 0.02, CEIL_NX = 14;
+    const sheathTop = new Float32Array(CEIL_NY * CEIL_NX).fill(-Infinity);
+    if (eo) {
+      for (let i = eo.pointStart; i < eo.pointEnd; i += 6) {
+        const x = points[i], y = points[i + 1], z = points[i + 2];
+        if (x < 0 || z < 0.18) continue;
+        const yi = Math.floor((y - CEIL_Y0) / CEIL_DY), xi = Math.floor(x / CEIL_DX);
+        if (yi < 0 || yi >= CEIL_NY || xi >= CEIL_NX) continue;
+        const k = yi * CEIL_NX + xi;
+        if (z > sheathTop[k]) sheathTop[k] = z;
+      }
+    }
+    // Conservative ceiling: lowest outer sample among the 3x3 neighbourhood, minus a 1 mm margin.
+    const sheathCeil = new Float32Array(CEIL_NY * CEIL_NX).fill(Infinity);
+    for (let yi = 0; yi < CEIL_NY; yi++) {
+      for (let xi = 0; xi < CEIL_NX; xi++) {
+        let low = Infinity;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const ny = yi + dy, nx = xi + dx;
+            if (ny < 0 || ny >= CEIL_NY || nx < 0 || nx >= CEIL_NX) continue;
+            const top = sheathTop[ny * CEIL_NX + nx];
+            if (top > -Infinity) low = Math.min(low, top);
+          }
+        }
+        sheathCeil[yi * CEIL_NX + xi] = low - 0.011;
+      }
+    }
+    const rectusCeiling = (x, y) => {
+      const fy = clamp((y - CEIL_Y0) / CEIL_DY - 0.5, 0, CEIL_NY - 1);
+      const fx = clamp(Math.abs(x) / CEIL_DX - 0.5, 0, CEIL_NX - 1);
+      const y0 = Math.floor(fy), y1 = Math.min(CEIL_NY - 1, y0 + 1), ty = fy - y0;
+      const x0 = Math.floor(fx), x1 = Math.min(CEIL_NX - 1, x0 + 1), tx = fx - x0;
+      const at = (a, b) => sheathCeil[a * CEIL_NX + b];
+      const c00 = at(y0, x0), c01 = at(y0, x1), c10 = at(y1, x0), c11 = at(y1, x1);
+      if (![c00, c01, c10, c11].every(Number.isFinite)) return Math.min(c00, c01, c10, c11);
+      return mix(mix(c00, c01, tx), mix(c10, c11, tx), ty);
+    };
+
     const additions = [];
     for (const [side, sign, suffix] of [['right', -1, 'R'], ['left', 1, 'L']]) {
       const latMesh = buildSheetMesh(latGrid, sign);
@@ -906,7 +1160,7 @@
         points: latMesh.points,
         faces: latMesh.faces
       });
-      const raMesh = buildSheetMesh(raGrid, sign);
+      const raMesh = buildSheetMesh(raGrid, sign, eo ? rectusCeiling : null);
       additions.push({
         id: 'core',
         side,
@@ -948,7 +1202,7 @@
       let blend = 0;
       if (pz > 0.18 && ax < 0.255) {
         // Anterior rectus sheath aponeurosis + linea semilunaris + 3 tendinous intersections
-        const sheath = (1 - smoothstep(0.19, 0.255, ax)) * 0.28;
+        const sheath = (1 - smoothstep(0.19, 0.255, ax)) * 0.36;
         const semilunaris = Math.exp(-Math.pow((ax - 0.222) / 0.024, 2)) * 0.58;
         let intersections = 0;
         if (ax < 0.215 && py > 4.65 && py < 5.75) {
@@ -1173,15 +1427,14 @@
     const muscleExtra = new Float32Array((model.points.length / 6) * 2);
     model.muscleExtra = muscleExtra;
 
+    if (model.atlas) cleanMuscleMeshes(model);
+
     const muscleRanges = model.ranges.filter(r => r.layer === 'muscle' && (r.tissue === 'muscle' || r.tissue === 'tendon'));
     const byName = new Map();
     for (const r of muscleRanges) {
       const canon = canonical(r.name || r.id);
       r.canon = canon;
       r.isSuperficial = SUPERFICIAL_CANONICAL.has(canon);
-      if ((canon === 'external oblique' || canon === 'platysma') && !r.sculpted) {
-        smoothSheetNormals(model, r);
-      }
       const key = r.id + ':' + canon + ':' + r.tissue;
       if (!byName.has(key)) byName.set(key, { canon, group: r.id, tissue: r.tissue, pieces: [] });
       byName.get(key).pieces.push(r);
@@ -1190,11 +1443,12 @@
     const slots = [0, 3, 2, 1, 4, 6, 5];
     const used = new Map();
     const points = model.points;
+    const sample = [0, 0, 0];
 
     for (const { canon, group, tissue, pieces: pair } of [...byName.values()].sort((a, b) => a.canon.localeCompare(b.canon))) {
       const [arch, frequency, strength] = classifyArchitecture(canon, group, tissue);
       const rep = pair.find(r => r.side === 'left') || pair[0];
-      const [lengthAxis, widthAxis, depthAxis] = principalAxes(rep, points);
+      const axes = principalAxes(rep, points, canon, arch);
       let color = null;
       if (tissue === 'muscle') {
         const next = used.get(group) || 0;
@@ -1210,48 +1464,134 @@
         if (model.atlas) range.color = color;
         const mirror = range.side === 'right' ? -1 : 1;
         const center = range.min.map((v, i) => (v + range.max[i]) / 2);
+        if (arch === 'fusiform' && range.pointEnd > range.pointStart) {
+          // Center cross-sections on the muscle belly centroid so curved tendon hooks don't offset spindle meridians.
+          let mx = 0, my = 0, mz = 0, cnt = 0;
+          for (let i = range.pointStart; i < range.pointEnd; i += 6) {
+            mx += points[i]; my += points[i + 1]; mz += points[i + 2]; cnt++;
+          }
+          center[0] = mx / cnt; center[1] = my / cnt; center[2] = mz / cnt;
+        }
         const extent = [0.01, 0.01, 0.01];
-        const coords = new Float32Array((range.pointEnd - range.pointStart) / 2);
-
-        for (let i = range.pointStart, j = 0; i < range.pointEnd; i += 6, j += 3) {
+        for (let i = range.pointStart; i < range.pointEnd; i += 6) {
           const x = (points[i] - center[0]) * mirror;
           const y = points[i + 1] - center[1];
           const z = points[i + 2] - center[2];
-          coords[j] = x * lengthAxis[0] + y * lengthAxis[1] + z * lengthAxis[2];
-          coords[j + 1] = x * widthAxis[0] + y * widthAxis[1] + z * widthAxis[2];
-          coords[j + 2] = x * depthAxis[0] + y * depthAxis[1] + z * depthAxis[2];
-          for (let k = 0; k < 3; k++) extent[k] = Math.max(extent[k], Math.abs(coords[j + k]));
+          for (let k = 0; k < 3; k++) {
+            const a = axes[k];
+            extent[k] = Math.max(extent[k], Math.abs(x * a[0] + y * a[1] + z * a[2]));
+          }
         }
+        // Keep the fiber frame (plus pre-scaled Float32 GPU axes) on the range for per-pixel fragment shading and zoom refinement.
+        const scaleAxis = (a, ext) => new Float32Array([a[0] * mirror / ext, a[1] / ext, a[2] / ext]);
+        range.fiber = {
+          arch,
+          archCode: ARCH_CODES[arch] || 1,
+          frequency,
+          freqPi: frequency * Math.PI,
+          canon,
+          group,
+          tissue,
+          center,
+          uCenter: new Float32Array(center),
+          uL: scaleAxis(axes[0], extent[0]),
+          uW: scaleAxis(axes[1], extent[1]),
+          uD: scaleAxis(axes[2], extent[2]),
+          mirror,
+          axes,
+          extent,
+          atlas: !!model.atlas
+        };
 
-        for (let j = 0, p = range.pointStart; j < coords.length; j += 3, p += 6) {
-          const along = coords[j] / extent[0];
-          const across = coords[j + 1] / extent[1];
-          const relief = coords[j + 2] / extent[2];
-          const transverse = across + 0.17 * relief;
-
-          let track = transverse * (1 + 0.22 * along * along) + 0.07 * along * relief;
-          if (arch === 'bipennate') track = Math.abs(transverse) + along * 0.52;
-          else if (arch === 'multipennate') track = Math.abs(Math.sin(transverse * 2.35 * Math.PI)) * 0.52 + along * 0.56;
-          else if (arch === 'unipennate') track = transverse + along * 0.54 + 0.12 * along * along;
-          else if (arch === 'convergent') track = transverse * (1 + along * 0.42) + 0.13 * along * along;
-          else if (arch === 'flat') track = transverse + along * 0.68 + 0.05 * relief * along;
-          else if (arch === 'parallel') track = transverse * 1.04 + 0.04 * relief;
-          else if (arch === 'tendon') track = transverse * 1.15 + 0.03 * along;
-
+        for (let p = range.pointStart; p < range.pointEnd; p += 6) {
+          fiberSample(range, points[p], points[p + 1], points[p + 2], sample);
           const mIdx = p / 3;
-          materials[mIdx] = track * frequency * Math.PI;
-          materials[mIdx + 1] = tissue === 'tendon' ? 0.35 : Math.max(0, 1 - along * along * 0.90);
-
-          const vIdx = p / 6;
-          muscleExtra[vIdx * 2 + 1] = model.atlas
-            ? computeTendonBlend(canon, group, tissue, points[p], points[p + 1], points[p + 2], along, across)
-            : (tissue === 'tendon' ? 1.0 : smoothstep(0.84, 1.0, Math.abs(along)) * 0.38);
+          materials[mIdx] = sample[0];
+          materials[mIdx + 1] = sample[1];
+          muscleExtra[(p / 6) * 2 + 1] = sample[2];
         }
       }
     }
 
-    // 4. Compute 3D inter-muscular sulcus & bone-contact ambient occlusion.
-    if (model.atlas) computeMuscleOcclusion(model, muscleExtra);
+    // 4. Compute 3D inter-muscular sulcus & bone-contact ambient occlusion, then relax it over
+    //    each mesh so the per-vertex estimate reads as soft grooves rather than blotches in close-up.
+    if (model.atlas) {
+      computeMuscleOcclusion(model, muscleExtra);
+      relaxMuscleOcclusion(model, muscleExtra);
+    }
+
+    // 5. Very thin superficial sheets sit within a fraction of a millimetre of the muscles they
+    //    cover; a small toward-camera depth bias keeps them from tearing in close-up.
+    for (const r of muscleRanges) {
+      const bias = SHEET_DEPTH_BIAS[r.canon];
+      if (bias) r.depthBias = bias;
+    }
+  }
+
+  // Thin envelope sheets that otherwise z-fight / interpenetrate their underlying muscles when zoomed.
+  const SHEET_DEPTH_BIAS = {
+    platysma: 0.0045,
+    'iliotibial tract': 0.003,
+    'abdominal part of pectoralis major': -0.0045
+  };
+
+  // Smooth |x| so pennate raphe lines stay crisp yet never fold into faceted chevrons.
+  const softAbs = (x, k) => Math.sqrt(x * x + k * k) - k;
+
+  // Evaluate fiber phase, belly fullness and myotendinous blend at any point of a prepared range.
+  function fiberSample(range, px, py, pz, out) {
+    const f = range.fiber;
+    const x = (px - f.center[0]) * f.mirror;
+    const y = py - f.center[1];
+    const z = pz - f.center[2];
+    const [l, w, d] = f.axes;
+    const along = (x * l[0] + y * l[1] + z * l[2]) / f.extent[0];
+    const across = (x * w[0] + y * w[1] + z * w[2]) / f.extent[1];
+    const relief = (x * d[0] + y * d[1] + z * d[2]) / f.extent[2];
+    const transverse = across + 0.17 * relief;
+    const arch = f.arch;
+
+    let track = transverse * (1 + 0.22 * along * along) + 0.07 * along * relief;
+    if (arch === 'bipennate') track = softAbs(transverse, 0.045) + along * 0.52;
+    else if (arch === 'multipennate') track = softAbs(Math.sin(transverse * 2.35 * Math.PI), 0.09) * 0.52 + along * 0.56;
+    else if (arch === 'unipennate') track = transverse + along * 0.54 + 0.12 * along * along;
+    else if (arch === 'convergent') track = transverse * (1 + along * 0.42) + 0.13 * along * along;
+    else if (arch === 'flat') track = transverse + along * 0.68 + 0.05 * relief * along;
+    else if (arch === 'parallel') track = transverse * 1.04 + 0.04 * relief;
+    else if (arch === 'tendon') track = transverse * 1.15 + 0.03 * along;
+
+    out[0] = track * f.frequency * Math.PI;
+    out[1] = f.tissue === 'tendon' ? 0.35 : Math.max(0, 1 - along * along * 0.90);
+    out[2] = f.atlas
+      ? computeTendonBlend(f.canon, f.group, f.tissue, px, py, pz, along, across)
+      : (f.tissue === 'tendon' ? 1.0 : smoothstep(0.84, 1.0, Math.abs(along)) * 0.38);
+    return out;
+  }
+
+  // Two Laplacian passes over every muscle mesh (by shared triangle edges) to soften per-vertex AO noise.
+  function relaxMuscleOcclusion(model, muscleExtra) {
+    const { elements, ranges } = model;
+    for (const r of ranges) {
+      if (r.layer !== 'muscle') continue;
+      const n = (r.pointEnd - r.pointStart) / 6;
+      const base = r.pointStart / 6;
+      const sum = new Float32Array(n);
+      const weight = new Float32Array(n);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let v = 0; v < n; v++) {
+          sum[v] = muscleExtra[(base + v) * 2] * 2;
+          weight[v] = 2;
+        }
+        for (let t = r.first; t < r.first + r.count; t += 3) {
+          const a = elements[t], b = elements[t + 1], c = elements[t + 2];
+          const oa = muscleExtra[(base + a) * 2], ob = muscleExtra[(base + b) * 2], oc = muscleExtra[(base + c) * 2];
+          sum[a] += ob + oc; weight[a] += 2;
+          sum[b] += oa + oc; weight[b] += 2;
+          sum[c] += oa + ob; weight[c] += 2;
+        }
+        for (let v = 0; v < n; v++) muscleExtra[(base + v) * 2] = sum[v] / weight[v];
+      }
+    }
   }
 
   // Determine recruitment role ('agonist' | 'synergist' | 'antagonist' | '') when a training movement preset is active.
@@ -1920,6 +2260,7 @@
 
   window.NSCAMuscles = {
     prepare,
+    fiberSample,
     mount,
     surfaceStyle,
     optimalAngle,

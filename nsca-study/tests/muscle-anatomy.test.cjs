@@ -10,6 +10,7 @@ function loadFullMuscleAtlas() {
   new Function('window', fs.readFileSync(path.join(dist, 'anatomy-atlas.js'), 'utf8'))(win);
   new Function('window', fs.readFileSync(path.join(dist, 'spine.js'), 'utf8'))(win);
   new Function('window', fs.readFileSync(path.join(dist, 'muscles.js'), 'utf8'))(win);
+  new Function('window', fs.readFileSync(path.join(dist, 'muscle-detail.js'), 'utf8'))(win);
   new Function('window', fs.readFileSync(path.join(dist, 'cardiac.js'), 'utf8'))(win);
 
   const anatomySrc = fs.readFileSync(path.join(dist, 'anatomy.js'), 'utf8');
@@ -77,6 +78,7 @@ test('precomputes finite fiber phase, belly profile, inter-muscular AO, and myot
   let tendinousVerts = 0;
   for (const r of geometry.ranges.filter(x => x.layer === 'muscle')) {
     assert.ok(r.texture > 0, `Expected positive texture strength on ${r.name}`);
+    assert.ok(r.fiber && r.fiber.uL instanceof Float32Array, `Expected GPU fiber frame on ${r.name}`);
     for (let m = r.pointStart / 3; m < r.pointEnd / 3; m += 2) {
       assert.ok(Number.isFinite(geometry.materials[m]) && Number.isFinite(geometry.materials[m + 1]));
       const ao = geometry.muscleExtra[m];
@@ -89,6 +91,75 @@ test('precomputes finite fiber phase, belly profile, inter-muscular AO, and myot
   }
   assert.ok(occludedVerts > 40000, `Expected widespread inter-muscular AO, got ${occludedVerts}`);
   assert.ok(tendinousVerts > 15000, `Expected myotendinous junction vertices, got ${tendinousVerts}`);
+});
+
+test('deduplicates collapsed muscle triangles, reconstructs unit Float32 normals, and keeps rectus abdominis under its sheath', () => {
+  for (const r of geometry.ranges.filter(x => x.layer === 'muscle')) {
+    const seen = new Set();
+    for (let t = r.first; t < r.first + r.count; t += 3) {
+      const a = geometry.elements[t], b = geometry.elements[t + 1], c = geometry.elements[t + 2];
+      const lo = Math.min(a, b, c), hi = Math.max(a, b, c), mid = a + b + c - lo - hi;
+      const key = `${lo},${mid},${hi}`;
+      assert.equal(seen.has(key), false, `Duplicate/collapsed triangle ${key} remained in ${r.name}`);
+      seen.add(key);
+    }
+    for (let p = r.pointStart; p < r.pointEnd; p += 6) {
+      const len = Math.hypot(geometry.points[p + 3], geometry.points[p + 4], geometry.points[p + 5]);
+      assert.ok(len > 0.98 && len < 1.02, `Expected unit normal on ${r.name}, got ${len}`);
+    }
+  }
+
+  // Deep sculpted rectus abdominis must stay behind the anterior rectus sheath of external oblique
+  const eo = geometry.ranges.find(r => r.code === 'FJ1452M');
+  const ra = geometry.ranges.find(r => r.code === 'MS_RA_L');
+  const sheathBins = new Map();
+  for (let p = eo.pointStart; p < eo.pointEnd; p += 6) {
+    const x = geometry.points[p], y = geometry.points[p + 1], z = geometry.points[p + 2];
+    if (x < 0 || x > 0.24 || z < 0.20) continue;
+    const key = `${Math.floor(y / 0.05)}:${Math.floor(x / 0.025)}`;
+    sheathBins.set(key, Math.max(sheathBins.get(key) ?? -Infinity, z));
+  }
+  for (let p = ra.pointStart; p < ra.pointEnd; p += 6) {
+    const x = geometry.points[p], y = geometry.points[p + 1], z = geometry.points[p + 2];
+    const key = `${Math.floor(y / 0.05)}:${Math.floor(x / 0.025)}`;
+    if (sheathBins.has(key)) {
+      assert.ok(z < sheathBins.get(key), `Rectus abdominis pierced anterior sheath at (${x.toFixed(3)}, ${y.toFixed(3)}): ${z} >= ${sheathBins.get(key)}`);
+    }
+  }
+});
+
+test('refines zoomed-in muscle meshes smoothly on demand and frames camera-facing arms in close-up', () => {
+  const detail = win.NSCAMuscleDetail;
+  assert.ok(detail);
+  const deltoid = geometry.ranges.find(r => r.code === 'FJ1482M') ||
+    geometry.ranges.find(r => r.layer === 'muscle' && r.canon === 'acromial part of deltoid');
+  assert.ok(deltoid);
+
+  // Full-body overview does not trigger subdivision
+  assert.equal(detail.levelFor(geometry, deltoid, 85, 65535), 0);
+  // Close-up zoom triggers curved subdivision
+  const closeLevel = detail.levelFor(geometry, deltoid, 1200, 65535);
+  assert.ok(closeLevel >= 2, `Expected subdivision level >= 2 at close-up zoom, got ${closeLevel}`);
+
+  const baseTris = deltoid.count / 3;
+  const refined = detail.refine(geometry, deltoid, 2);
+  assert.equal(refined.triangleCount, baseTris * 16);
+  assert.ok(refined.vertexCount > (deltoid.pointEnd - deltoid.pointStart) / 6);
+  assert.equal(refined.data.length, refined.vertexCount * 10);
+  for (let i = 0; i < refined.data.length; i += 10) {
+    for (let k = 0; k < 10; k++) assert.ok(Number.isFinite(refined.data[i + k]));
+    const nLen = Math.hypot(refined.data[i + 3], refined.data[i + 4], refined.data[i + 5]);
+    assert.ok(nLen > 0.98 && nLen < 1.02);
+  }
+
+  // Bilateral arm region mode frames the camera-facing arm rather than the empty sternum
+  const armRegion = framing({ layer: 'muscle', active: 'biceps', element: '', side: '', mode: 'region', yaw: -0.34, pitch: 0, zoom: 1 }, 1.5);
+  assert.ok(Math.abs(armRegion.center[0]) > 0.5, `Expected region framing to center on arm, got x=${armRegion.center[0]}`);
+
+  // View-plane pan shifts center predictably without altering scale
+  const panned = framing({ layer: 'muscle', active: 'biceps', element: '', side: '', mode: 'region', yaw: -0.34, pitch: 0, zoom: 2, pan: [0.2, -0.1] }, 1.5);
+  assert.notDeepEqual(panned.center, armRegion.center);
+  assert.ok(Math.abs(panned.scale - armRegion.scale * 2) < 1e-6);
 });
 
 test('supports deep-layer translucent peel, training movement synergy coloring, and skeleton-barrier picking', () => {

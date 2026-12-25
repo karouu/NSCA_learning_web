@@ -45,6 +45,7 @@ nsca-study/
     ├── atlas-workspace.css  桌面端 3D 工作台布局
     ├── anatomy-atlas.js     按需加载的解剖网格
     ├── muscles.js           骨骼肌材质遮蔽、深层透视与动作募集对照
+    ├── muscle-detail.js     近景按需肌肉曲面细分与平滑法线缓存
     ├── spine.js             脊柱节段与三维脊神经分布
     ├── cardiac.js           心搏与血流演示
     ├── practice.js          题目交互与作答

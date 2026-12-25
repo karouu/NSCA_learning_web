@@ -634,6 +634,19 @@
     const section = layer === "bone" ? rawSection.filter(r => boneVisible(r, state)) : rawSection;
     let focus = section.filter(range => isSelected(range, state, true) && (!side || range.side === side));
     const close = !!focus.length && mode && mode !== "whole";
+    if (close && mode === "region" && layer === "muscle" && !side && !state.element) {
+      let minLeftX = Infinity, maxRightX = -Infinity;
+      for (const r of focus) {
+        if (r.side === "left") minLeftX = Math.min(minLeftX, r.min[0]);
+        else if (r.side === "right") maxRightX = Math.max(maxRightX, r.max[0]);
+      }
+      // Upper-limb groups straddle the entire torso; frame the camera-facing arm in close-up region mode.
+      if (minLeftX - maxRightX > .90) {
+        const faceSide = Math.sin(state.yaw || 0) > .15 ? "right" : "left";
+        const sideFocus = focus.filter(r => r.side === faceSide);
+        if (sideFocus.length) focus = sideFocus;
+      }
+    }
     let visible = layer === "muscle" && geometry.atlas
       ? [...section, ...layerRanges("bone").filter(r => !r.isNerve)]
       : section;
@@ -646,6 +659,14 @@
       }
     }
     const center = high.map((v, i) => (v + low[i]) / 2);
+    const pan = state.pan;
+    if (pan && (pan[0] || pan[1])) {
+      const cy = Math.cos(state.yaw || 0), sy = Math.sin(state.yaw || 0);
+      const cx = Math.cos(state.pitch || 0), sx = Math.sin(state.pitch || 0);
+      center[0] += cy * pan[0] - sy * sx * pan[1];
+      center[1] += cx * pan[1];
+      center[2] += sy * pan[0] + cy * sx * pan[1];
+    }
     const span = high.map((v, i) => v - low[i]);
     const cardiacPiece = layer === "cardiac" && state.highlightCardiac && state.element;
     const height = close ? Math.max(span[1], cardiacPiece ? .12 : .20) : span[1];
@@ -768,8 +789,10 @@
     uniform vec2 uAngle;
     uniform vec2 uSize;
     uniform vec3 uCenter;
+    uniform float uDepthBias;
     varying vec3 vNormal;
     varying vec4 vTexture;
+    varying vec3 vObject;
 
     vec3 rotate(vec3 p) {
       float cy = cos(uAngle.x);
@@ -782,21 +805,43 @@
 
     void main() {
       vec3 point = rotate(aPosition + aAtrial*uBeat.x + aVentricular*uBeat.y - uCenter);
-      gl_Position = vec4(point.x * uSize.x, point.y * uSize.y, -point.z * 0.13, 1.0);
+      // Thin superficial sheets get a sub-millimetre toward-camera bias against their underlay.
+      gl_Position = vec4(point.x * uSize.x, point.y * uSize.y, -point.z * 0.13 - uDepthBias, 1.0);
       vNormal = rotate(aNormal);
       vTexture = aTexture;
+      vObject = aPosition;
     }
   `;
 
   const fragmentCode = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
     varying vec3 vNormal;
     varying vec4 vTexture;
+    varying vec3 vObject;
+    uniform vec2 uAngle;
     uniform vec3 uColor;
     uniform float uPick;
     uniform float uHighlight;
     uniform float uWallOpacity;
     uniform vec2 uTissue;
+    uniform vec3 uFiberCenter;
+    uniform vec3 uFiberL;
+    uniform vec3 uFiberW;
+    uniform vec3 uFiberD;
+    uniform vec3 uFiberParams;
+
+    vec3 rotateVec(vec3 p) {
+      float cy = cos(uAngle.x);
+      float sy = sin(uAngle.x);
+      float cx = cos(uAngle.y);
+      float sx = sin(uAngle.y);
+      vec3 q = vec3(cy * p.x + sy * p.z, p.y, -sy * p.x + cy * p.z);
+      return vec3(q.x, cx * q.y - sx * q.z, sx * q.y + cx * q.z);
+    }
 
     void main() {
       if (uPick > 0.5) {
@@ -810,9 +855,11 @@
         normal = vec3(normal.xy * facing, abs(normal.z));
       }
       vec3 key = normalize(vec3(-0.42, 0.78, 0.89));
+      vec3 bounceDir = normalize(vec3(0.79, -0.12, -0.60));
+      vec3 halfway = normalize(key + vec3(0.0, 0.0, 1.0));
       float diffuse = max(0.0, dot(normal, key));
-      float bounce = 0.09 * max(0.0, dot(normal, normalize(vec3(0.79, -0.12, -0.60))));
-      float reflectance = max(0.0, dot(normal, normalize(key + vec3(0.0, 0.0, 1.0))));
+      float bounce = 0.09 * max(0.0, dot(normal, bounceDir));
+      float reflectance = max(0.0, dot(normal, halfway));
       float edge = pow(1.0 - abs(normal.z), 3.0);
       float light = 0.49 + diffuse * 0.65 + bounce + edge * 0.10;
       float sheen = pow(reflectance, 18.0);
@@ -823,27 +870,158 @@
         float belly = vTexture.y;
         float ao = 1.0 - 0.86 * vTexture.z;
         float tendon = vTexture.w;
-        float footprint = TEXTURE_FOOTPRINT;
-        float band = sin(phase);
-        float macroFade = 1.0 - smoothstep(0.85, 2.75, footprint);
-        float microFade = 1.0 - smoothstep(0.85, 2.75, footprint * 5.8);
-        float strands = macroFade * 0.84 * band;
-        // Include finer myofibril bundles only when they span several screen pixels.
-        strands += microFade * 0.30 * sin(phase * 5.8 + 0.55 * band + belly);
-        float slope = macroFade * cos(phase);
-        float fiberDiffuse = clamp(diffuse + uTissue.x * 0.52 * slope * (0.45 + 0.55 * belly), 0.0, 1.15);
-        float wrap = max(0.0, (dot(normal, key) + 0.44) / 1.44);
-        float contour = (1.0 - abs(normal.z)) * (1.0 - abs(normal.z));
-        float form = (0.37 + 0.75 * fiberDiffuse + 0.82 * bounce - 0.13 * contour) * (0.93 + 0.125 * belly) * ao;
-        float reliefAmt = mix(0.56 + 0.44 * belly, 0.42, tendon);
-        light = form + uTissue.x * reliefAmt * strands;
-        float specShift = clamp(reflectance + uTissue.x * 0.22 * slope, 0.0, 1.0);
-        float muscleSheen = 0.70 * pow(specShift, 7.5) + 0.44 * pow(specShift, 28.0);
-        float tendonSheen = 0.86 * pow(specShift, 13.0) + 0.52 * pow(specShift, 42.0);
-        sheen = mix(muscleSheen, tendonSheen, tendon) * (0.45 + 0.55 * ao);
-        vec3 collagen = mix(vec3(0.90, 0.82, 0.69), max(uColor, vec3(0.88, 0.80, 0.66)), 0.28 * uHighlight);
-        baseColor = mix(uColor, collagen, tendon * 0.88);
-        sss = vec3(0.092, 0.020, 0.014) * (1.0 - tendon) * wrap * (1.0 - 0.65 * diffuse) * ao;
+
+        if (uFiberParams.x > 0.5) {
+          // Per-pixel analytic fiber coordinates & exact 3D surface-tangent gradient:
+          // eliminates vertex-interpolation chevrons on pennate/fan muscles and 2x2 derivative blockiness.
+          vec3 dp = vObject - uFiberCenter;
+          float along = dot(dp, uFiberL);
+          float across = dot(dp, uFiberW);
+          float relief = dot(dp, uFiberD);
+          float trans = across + 0.17 * relief;
+          float arch = uFiberParams.x;
+          float freqScale = uFiberParams.y;
+          vec3 gradObj;
+          float raphe = 0.0;
+
+          if (arch < 1.5) {
+            // 1: Fusiform spindle — seamless 360° meridian bundles around the belly core converging into both tendons.
+            float rings = max(4.0, floor(freqScale * 0.46 + 0.5));
+            float r2 = across * across + relief * relief + 0.016;
+            phase = rings * atan(across, relief) + 0.18 * along;
+            gradObj = 0.18 * uFiberL + (rings * relief / r2) * uFiberW - (rings * across / r2) * uFiberD;
+          } else {
+            float track = 0.0;
+            float dAlong = 0.0;
+            float dTrans = 1.0;
+            float dRelief = 0.0;
+            if (arch < 2.5) {
+              float r = sqrt(trans * trans + 0.002025);
+              track = (r - 0.045) + along * 0.52;
+              dAlong = 0.52;
+              dTrans = trans / r;
+              raphe = exp(-trans * trans / 0.0032) * 0.48 * smoothstep(-0.68, -0.12, along) * (1.0 - smoothstep(0.68, 0.96, along));
+            } else if (arch < 3.5) {
+              float w = trans * 6.4;
+              float s = sin(w);
+              float c = cos(w);
+              float r = sqrt(s * s + 0.014);
+              track = (r - 0.118) * 0.52 + along * 0.56;
+              dAlong = 0.56;
+              dTrans = 0.52 * 6.4 * (s * c) / r;
+              raphe = exp(-s * s / 0.020) * 0.42 * (1.0 - smoothstep(0.62, 0.94, abs(along)));
+            } else if (arch < 4.5) {
+              track = trans + along * 0.54 + 0.12 * along * along;
+              dAlong = 0.54 + 0.24 * along;
+              dTrans = 1.0;
+            } else if (arch < 5.5) {
+              track = trans * (1.0 + along * 0.42) + 0.13 * along * along;
+              dAlong = 0.42 * trans + 0.26 * along;
+              dTrans = 1.0 + along * 0.42;
+            } else if (arch < 6.5) {
+              track = trans + along * 0.68 + 0.05 * relief * along;
+              dAlong = 0.68 + 0.05 * relief;
+              dTrans = 1.0;
+              dRelief = 0.05 * along;
+            } else if (arch < 7.5) {
+              track = trans * 1.04 + 0.04 * relief;
+              dTrans = 1.04;
+              dRelief = 0.04;
+            } else {
+              track = trans * 1.15 + 0.03 * along;
+              dAlong = 0.03;
+              dTrans = 1.15;
+            }
+            phase = track * freqScale;
+            gradObj = freqScale * (dAlong * uFiberL + dTrans * (uFiberW + 0.17 * uFiberD) + dRelief * uFiberD);
+          }
+          tendon = clamp(max(tendon, raphe), 0.0, 1.0);
+
+          vec3 gradView = rotateVec(gradObj);
+          vec3 gradTan = gradView - dot(gradView, normal) * normal;
+          float gradLen = length(gradTan);
+          vec3 acrossDir = gradLen > 1e-6 ? gradTan / gradLen : vec3(1.0, 0.0, 0.0);
+          float hasFlow = gradLen > 1e-6 ? 1.0 : 0.0;
+
+          // Analytic pixel footprint (radians per pixel) for shimmer-free multi-scale LOD fade-in.
+          float foreshorten = 1.0 / max(abs(normal.z), 0.24);
+          float footprint = max(length(gradView.xy) * foreshorten, gradLen * 0.68) / max(uFiberParams.z, 1.0);
+          float macroFade = 1.0 - smoothstep(0.85, 2.65, footprint);
+          float fascicleFade = 1.0 - smoothstep(0.52, 1.50, footprint * 3.0);
+          float fibrilFade = 1.0 - smoothstep(0.52, 1.50, footprint * 9.0);
+          float ultraFade = 1.0 - smoothstep(0.52, 1.50, footprint * 24.0);
+
+          // Taut longitudinal 4-scale hierarchy (integer ratios 1 : 3 : 9 : 24 keep 360° spindle meridians 100% seamless).
+          float fascicle = phase * 3.0 + 0.32 * sin(phase + 0.8) + 0.12 * along;
+          float fibril = phase * 9.0 + 0.26 * sin(fascicle) + 0.18 * along;
+          float ultra = phase * 24.0 + 0.22 * cos(fibril);
+
+          // Asymmetric bundle profile (cos(x) - 0.18*cos(2x)): broad plump fascicle crowns + narrow perimysium sulci.
+          float macroCrown = sin(phase) - 0.18 * sin(2.0 * phase);
+          float macroSlope = cos(phase) - 0.36 * cos(2.0 * phase);
+          float fascCrown = cos(fascicle) - 0.18 * cos(2.0 * fascicle);
+          float fascSlope = -sin(fascicle) + 0.36 * sin(2.0 * fascicle);
+
+          // Smooth aponeurotic & tendinous sheets flatten broad muscle-belly domes while sharpening fine collagen fibrils.
+          float bellyMute = 1.0 - 0.82 * smoothstep(0.18, 0.68, tendon);
+          float collagenSharp = mix(1.0, 1.45, tendon);
+
+          float slope = macroFade * 1.18 * macroSlope * bellyMute
+            + fascicleFade * 0.58 * fascSlope * bellyMute
+            + fibrilFade * 0.36 * cos(fibril) * collagenSharp
+            + ultraFade * 0.22 * cos(ultra) * collagenSharp;
+          slope *= uTissue.x * (0.52 + 0.48 * belly);
+
+          vec3 bumped = normalize(normal - clamp(slope, -0.52, 0.52) * acrossDir);
+          vec3 alongDir = normalize(cross(bumped, acrossDir));
+
+          float bumpDiffuse = max(0.0, dot(bumped, key));
+          float bumpBounce = 0.09 * max(0.0, dot(bumped, bounceDir));
+          float wrap = max(0.0, (dot(bumped, key) + 0.44) / 1.44);
+          float contour = (1.0 - abs(normal.z)) * (1.0 - abs(normal.z));
+          float sulcus = clamp((-fascCrown - 0.35) * 0.65, 0.0, 1.0) * fascicleFade * bellyMute;
+          float form = (0.37 + 0.75 * bumpDiffuse + 0.82 * bumpBounce - 0.12 * contour) * (0.93 + 0.125 * belly) * ao;
+          float reliefAmt = mix(0.56 + 0.44 * belly, 0.24, tendon);
+          light = form * (1.0 - 0.085 * sulcus)
+            + uTissue.x * reliefAmt * (0.30 * macroFade * macroCrown * bellyMute + 0.09 * fibrilFade * sin(fibril));
+
+          float specular = max(0.0, dot(bumped, halfway));
+          float muscleSheen = 0.60 * pow(specular, 8.0) + 0.40 * pow(specular, 30.0);
+          float tendonSheen = 0.86 * pow(specular, 13.5) + 0.54 * pow(specular, 44.0);
+          // Anisotropic Kajiya-Kay highlight stretched along the taut fibers (epimysium & glistening collagen).
+          float th = dot(alongDir, halfway);
+          float streak = pow(sqrt(max(0.0, 1.0 - th * th)), mix(42.0, 86.0, tendon));
+          streak *= hasFlow * mix(0.15, 0.34, tendon) * smoothstep(0.0, 0.36, bumpDiffuse);
+          sheen = (mix(muscleSheen, tendonSheen, tendon) + streak) * (0.45 + 0.55 * ao);
+
+          // Rich myoglobin warmth in perimysium sulci + natural subtle bundle tone variation.
+          float bundleTone = sin(phase * 2.0 + 0.5) * 0.032 * fascicleFade * bellyMute;
+          vec3 fleshColor = uColor * (vec3(1.0 + bundleTone) - vec3(0.04, 0.085, 0.085) * sulcus);
+          vec3 collagen = mix(vec3(0.90, 0.82, 0.69), max(uColor, vec3(0.88, 0.80, 0.66)), 0.28 * uHighlight);
+          baseColor = mix(fleshColor, collagen, tendon * 0.88);
+          sss = vec3(0.092, 0.020, 0.014) * (1.0 - tendon) * wrap * (1.0 - 0.65 * bumpDiffuse) * ao;
+        } else {
+          float footprint = uTissue.y;
+          float band = sin(phase);
+          float macroFade = 1.0 - smoothstep(0.85, 2.75, footprint);
+          float microFade = 1.0 - smoothstep(0.85, 2.75, footprint * 5.8);
+          float strands = macroFade * 0.84 * band;
+          strands += microFade * 0.30 * sin(phase * 5.8 + 0.55 * band + belly);
+          float slope = macroFade * cos(phase);
+          float fiberDiffuse = clamp(diffuse + uTissue.x * 0.52 * slope * (0.45 + 0.55 * belly), 0.0, 1.15);
+          float wrap = max(0.0, (dot(normal, key) + 0.44) / 1.44);
+          float contour = (1.0 - abs(normal.z)) * (1.0 - abs(normal.z));
+          float form = (0.37 + 0.75 * fiberDiffuse + 0.82 * bounce - 0.13 * contour) * (0.93 + 0.125 * belly) * ao;
+          float reliefAmt = mix(0.56 + 0.44 * belly, 0.42, tendon);
+          light = form + uTissue.x * reliefAmt * strands;
+          float specShift = clamp(reflectance + uTissue.x * 0.22 * slope, 0.0, 1.0);
+          float muscleSheen = 0.70 * pow(specShift, 7.5) + 0.44 * pow(specShift, 28.0);
+          float tendonSheen = 0.86 * pow(specShift, 13.0) + 0.52 * pow(specShift, 42.0);
+          sheen = mix(muscleSheen, tendonSheen, tendon) * (0.45 + 0.55 * ao);
+          vec3 collagen = mix(vec3(0.90, 0.82, 0.69), max(uColor, vec3(0.88, 0.80, 0.66)), 0.28 * uHighlight);
+          baseColor = mix(uColor, collagen, tendon * 0.88);
+          sss = vec3(0.092, 0.020, 0.014) * (1.0 - tendon) * wrap * (1.0 - 0.65 * diffuse) * ao;
+        }
       }
       if (uTissue.x < 0.0) {
         if (uTissue.x < -2.5) {
@@ -892,13 +1070,13 @@
     const program = gl.createProgram();
     const shaders = [];
     const derivatives = gl.getExtension("OES_standard_derivatives");
-    const fragment = (derivatives ? "#extension GL_OES_standard_derivatives : enable\n" : "") +
-      fragmentCode.replace("TEXTURE_FOOTPRINT", derivatives ? "fwidth(phase)" : "uTissue.y");
+    const fragment = (derivatives ? "#extension GL_OES_standard_derivatives : enable\n#define HAS_DERIV 1\n" : "") + fragmentCode;
     for (const [type, code] of [[gl.VERTEX_SHADER, vertexCode], [gl.FRAGMENT_SHADER, fragment]]) {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, code);
       gl.compileShader(shader);
       if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.warn("3D anatomy shader failed to compile:", gl.getShaderInfoLog(shader));
         gl.deleteShader(shader);
         shaders.forEach(item => gl.deleteShader(item));
         gl.deleteProgram(program);
@@ -960,8 +1138,45 @@
     const highlight = gl.getUniformLocation(program, "uHighlight");
     const opacity = gl.getUniformLocation(program, "uWallOpacity");
     const tissue = gl.getUniformLocation(program, "uTissue");
+    const depthBias = gl.getUniformLocation(program, "uDepthBias");
+    const fiberCenter = gl.getUniformLocation(program, "uFiberCenter");
+    const fiberL = gl.getUniformLocation(program, "uFiberL");
+    const fiberW = gl.getUniformLocation(program, "uFiberW");
+    const fiberD = gl.getUniformLocation(program, "uFiberD");
+    const fiberParams = gl.getUniformLocation(program, "uFiberParams");
+    gl.uniform1f(depthBias, 0);
+    gl.uniform3f(fiberParams, 0, 0, 0);
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    const rendererInfo = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || "") : "";
+    const softwareGL = /SwiftShader|llvmpipe|Software|softpipe|Microsoft Basic Render/i.test(rendererInfo);
+    let redraw = null;
+    // Zoom-adaptive refinement of muscle meshes (curved subdivision built in idle time).
+    const detail = geometry.atlas && window.NSCAMuscleDetail
+      ? window.NSCAMuscleDetail.createCache(gl, geometry, {
+          uint32: !!gl.getExtension("OES_element_index_uint"),
+          paced: softwareGL,
+          onReady: () => redraw?.()
+        })
+      : null;
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(0, 0, 0, 0);
+
+    // Conservative screen-space test of a range's bounding box, mirroring the vertex shader rotation.
+    function onScreen(range, frame, yaw, pitch, sx, sy) {
+      const cy = Math.cos(yaw), syaw = Math.sin(yaw), cx = Math.cos(pitch), spitch = Math.sin(pitch);
+      let loX = Infinity, hiX = -Infinity, loY = Infinity, hiY = -Infinity;
+      for (let corner = 0; corner < 8; corner++) {
+        const px = (corner & 1 ? range.max[0] : range.min[0]) - frame.center[0];
+        const py = (corner & 2 ? range.max[1] : range.min[1]) - frame.center[1];
+        const pz = (corner & 4 ? range.max[2] : range.min[2]) - frame.center[2];
+        const qx = cy * px + syaw * pz;
+        const qz = -syaw * px + cy * pz;
+        const ry = cx * py - spitch * qz;
+        loX = Math.min(loX, qx * sx); hiX = Math.max(hiX, qx * sx);
+        loY = Math.min(loY, ry * sy); hiY = Math.max(hiY, ry * sy);
+      }
+      return hiX > -1 && loX < 1 && hiY > -1 && loY < 1;
+    }
 
     function draw(state, pick = false) {
       const { yaw, pitch } = state;
@@ -975,6 +1190,13 @@
       gl.uniform2f(angle, yaw, pitch);
       gl.uniform2f(size, scale / viewportAspect, scale);
       gl.uniform3fv(center, frame.center);
+      // Refinement uploads happen between frames and change buffer bindings; restore the shared ones.
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      if (elementBuffer) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elementBuffer);
+      if (detail && !pick) detail.beginFrame();
+      const pixelsPerUnit = scale * canvas.height / 2;
+      let boundDetail = null;
+      let fiberActive = false;
       const cardiac = state.layer === "cardiac" && strokes;
       gl.uniform2f(beat, state.atrial || 0, state.ventricular || 0);
       if (cardiac) {
@@ -1048,11 +1270,49 @@
           : 0;
         const tissueMode = cardiac ? -1 : range.isNerve ? -3 : (range.layer === "bone" && geometry.atlas ? -2 : texture);
         gl.uniform2f(tissue, tissueMode, footprint);
+        gl.uniform1f(depthBias, (range.depthBias || 0) * 0.13);
+        const fb = !pick && tissueMode > 0 && range.fiber;
+        if (fb && fb.uCenter) {
+          gl.uniform3fv(fiberCenter, fb.uCenter);
+          gl.uniform3fv(fiberL, fb.uL);
+          gl.uniform3fv(fiberW, fb.uW);
+          gl.uniform3fv(fiberD, fb.uD);
+          gl.uniform3f(fiberParams, fb.archCode, fb.freqPi, pixelsPerUnit);
+          fiberActive = true;
+        } else if (fiberActive) {
+          gl.uniform3f(fiberParams, 0, 0, 0);
+          fiberActive = false;
+        }
         if (cardiac) {
           gl.bindBuffer(gl.ARRAY_BUFFER, strokes);
           gl.vertexAttribPointer(atrial, 3, gl.FLOAT, false, 24, range.strokeOffset*4);
           gl.vertexAttribPointer(ventricular, 3, gl.FLOAT, false, 24, range.strokeOffset*4+12);
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        }
+        // Close-up muscles use a curved, subdivided mesh once it has been built.
+        let refined = null;
+        if (detail && range.layer === "muscle" && range.fiber) {
+          const level = detail.level(range, pixelsPerUnit);
+          if (level > 0 && onScreen(range, frame, yaw, pitch, scale / viewportAspect, scale)) {
+            refined = detail.get(range, level, !pick);
+          }
+        }
+        if (refined) {
+          if (boundDetail !== refined) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, refined.buffer);
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, refined.elements);
+            for (const [location, size, byteOffset] of attributes) {
+              gl.vertexAttribPointer(location, size, gl.FLOAT, false, 40, byteOffset);
+            }
+            boundDetail = refined;
+          }
+          gl.drawElements(gl.TRIANGLES, refined.count, refined.type, 0);
+          continue;
+        }
+        if (boundDetail) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elementBuffer);
+          boundDetail = null;
         }
         if (elementBuffer) {
           for (const [location, size, byteOffset] of attributes) {
@@ -1061,6 +1321,12 @@
           gl.drawElements(gl.TRIANGLES, range.count, gl.UNSIGNED_SHORT, range.first * 2);
         } else gl.drawArrays(gl.TRIANGLES, range.first, range.count);
       }
+      if (boundDetail) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elementBuffer);
+      }
+      if (fiberActive) gl.uniform3f(fiberParams, 0, 0, 0);
+      gl.uniform1f(depthBias, 0);
       if (colorMasked) gl.colorMask(true, true, true, true);
       if (layerGlass && !pick) {
         gl.depthMask(true);
@@ -1069,14 +1335,15 @@
       if (pick) gl.enable(gl.DITHER);
     }
 
-    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
-    const rendererInfo = debugInfo ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || "") : "";
-    const softwareGL = /SwiftShader|llvmpipe|Software|softpipe|Microsoft Basic Render/i.test(rendererInfo);
-
     return {
       webgl: true,
       paced: softwareGL,
       draw,
+      // mount() installs its draw so newly refined close-up meshes appear without user input.
+      setRedraw(fn) {
+        redraw = fn;
+      },
+      detailStats: () => detail?.stats() || null,
       pick(state, x, y) {
         const rect = canvas.getBoundingClientRect();
         const pixels = new Uint8Array(4);
@@ -1090,6 +1357,8 @@
         return geometry.ranges[pixels[0] + 256 * pixels[1] - 1];
       },
       dispose() {
+        redraw = null;
+        detail?.dispose();
         gl.deleteBuffer(buffer);
         if (strokes) gl.deleteBuffer(strokes);
         if (elementBuffer) gl.deleteBuffer(elementBuffer);
@@ -1190,7 +1459,7 @@
           const edge = 1 - Math.abs(nz);
           projected[i] = width / 2 + (cy * x + sy * z) * scale;
           projected[i + 1] = height / 2 - (cx * y - sx * front) * scale;
-          projected[i + 2] = sx * y + cx * front;
+          projected[i + 2] = sx * y + cx * front + (range.depthBias || 0);
           if (opacity < 1) projected[i + 5] = opacity + (1 - opacity) * .58 * Math.max(0, edge)**3;
           if (texture) {
             const bounce = .09 * Math.max(0, nx * sideLight[0] + ny * sideLight[1] + nz * sideLight[2]);
@@ -1545,7 +1814,8 @@
       hoverCode: "",
       yaw: initMuscleAngle ? initMuscleAngle[0] : (spineAngles[initialId] ?? (reverse.has(initialId) ? Math.PI - .17 : -.17)),
       pitch: initMuscleAngle ? initMuscleAngle[1] : 0,
-      zoom: 1
+      zoom: 1,
+      pan: [0, 0]
     };
     container.innerHTML = `
       <div class="nsca-anatomy${compact ? " nsca-anatomy--compact" : ""}">
@@ -1714,6 +1984,7 @@
       orientation.textContent = direction;
       view?.draw(state);
     }
+    view?.setRedraw?.(() => view.draw(state));
 
     function updateDetails() {
       const selected = state.element && geometry.ranges.find(range => range.code === state.element);
@@ -1802,6 +2073,7 @@
       state.spineLevel = piece?.level || "";
       state.side = "";
       state.zoom = 1;
+      state.pan = [0, 0];
       if (state.layer === "muscle" && !keepAction) state.muscleAction = "";
       if (piece && piece.layer !== state.layer) {
         state.layer = piece.layer;
@@ -1837,6 +2109,7 @@
       state.mode = mode;
       if (mode !== "whole" && state.muscleAction) state.muscleAction = "";
       state.zoom = 1;
+      state.pan = [0, 0];
       updateDetails();
       draw();
     });
@@ -1854,6 +2127,7 @@
       if (picked && (picked.code === "SP_CORD" || picked.code === "SP_CAUDA")) state.canalSeeThrough = true;
       state.highlightCardiac = state.layer === "cardiac";
       state.zoom = 1;
+      state.pan = [0, 0];
       if (value && state.mode === "whole") state.mode = "region";
       updateDetails();
       if (state.layer === "muscle" && picked && window.NSCAMuscles) {
@@ -1868,10 +2142,38 @@
     // The software fallback pauses, because each frame is costly.
     const holdBeat = () => view?.paced ? heartbeat?.pause() : false;
 
-    function zoom(amount) {
+    function zoom(amount, clientX, clientY) {
       cancelGlide();
       holdBeat();
-      state.zoom = clamp(state.zoom * amount, .68, 3.2);
+      const prevZoom = state.zoom;
+      const nextZoom = clamp(prevZoom * amount, .68, 4.6);
+      if (nextZoom === prevZoom) return;
+      if (clientX !== undefined && clientY !== undefined && canvas.width && canvas.height) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const aspect = canvas.width / canvas.height;
+          const beforeFrame = framing(state, aspect);
+          state.zoom = nextZoom;
+          const afterScale = beforeFrame.scale * (nextZoom / prevZoom);
+          if (amount > 1) {
+            const nx = ((clientX - rect.left) / rect.width * 2 - 1) * aspect;
+            const ny = 1 - (clientY - rect.top) / rect.height * 2;
+            const shift = 1 / beforeFrame.scale - 1 / afterScale;
+            const limit = state.mode === "whole" ? 3.8 : 1.6;
+            state.pan = [
+              clamp(state.pan[0] + nx * shift, -limit, limit),
+              clamp(state.pan[1] + ny * shift, -limit, limit)
+            ];
+          } else {
+            const relax = nextZoom <= 1.02 ? 0 : clamp((nextZoom - 1) / Math.max(prevZoom - 1, .01), 0, 1);
+            state.pan = [state.pan[0] * relax, state.pan[1] * relax];
+          }
+          draw();
+          return;
+        }
+      }
+      state.zoom = nextZoom;
+      if (nextZoom <= 1.02) state.pan = [0, 0];
       draw();
     }
 
@@ -1880,6 +2182,7 @@
       state.layer = layer;
       state.mode = "whole";
       state.zoom = 1;
+      state.pan = [0, 0];
       state.pitch = 0;
       state.hoverCode = "";
       showParts();
@@ -1921,6 +2224,7 @@
         const targetYaw = action === "back" ? Math.PI : action === "reset" ? -.17 : 0;
         if (action === "reset") {
           state.zoom = 1;
+          state.pan = [0, 0];
           state.mode = "whole";
           state.highlightCardiac = false;
           if (state.layer === "muscle") {
@@ -1940,14 +2244,23 @@
     const pointers = new Map();
     let traveled = 0;
     let multi = false;
+    let panning = false;
+    let suppressMenu = false;
     let lastHoverCheck = 0;
     const distance = (one, two) => Math.hypot(one.x - two.x, one.y - two.y);
+    canvas.addEventListener("contextmenu", event => {
+      if (suppressMenu) {
+        event.preventDefault();
+        suppressMenu = false;
+      }
+    });
     canvas.addEventListener("pointerdown", event => {
       if (!view) return;
       cancelGlide();
       if (!pointers.size) {
         traveled = 0;
         multi = false;
+        panning = event.shiftKey || event.button === 1 || event.button === 2;
       } else multi = true;
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       canvas.setPointerCapture(event.pointerId);
@@ -1977,8 +2290,21 @@
       const dx = after.x - before.x;
       const dy = after.y - before.y;
       traveled += Math.hypot(dx, dy);
-      state.yaw += dx * .010;
-      state.pitch = clamp(state.pitch + dy * .008, -1.19, 1.19);
+      if (panning || event.shiftKey) {
+        if (traveled > 3 && event.buttons & 2) suppressMenu = true;
+        const rect = canvas.getBoundingClientRect();
+        const aspect = (canvas.width || 1) / (canvas.height || 1);
+        const frame = framing(state, aspect);
+        const unitsPerPx = 2 / Math.max(1, rect.height * frame.scale);
+        const limit = state.mode === "whole" ? 3.8 : 1.6;
+        state.pan = [
+          clamp(state.pan[0] - dx * unitsPerPx, -limit, limit),
+          clamp(state.pan[1] + dy * unitsPerPx, -limit, limit)
+        ];
+      } else {
+        state.yaw += dx * .010;
+        state.pitch = clamp(state.pitch + dy * .008, -1.19, 1.19);
+      }
       draw();
     });
     canvas.addEventListener("pointerleave", () => {
@@ -1989,10 +2315,11 @@
     function endPointer(event) {
       const hit = pointers.delete(event.pointerId);
       if (!pointers.size) stage.classList.remove("na-stage--dragging");
-      if (hit && event.type === "pointerup" && !multi && traveled < 5) {
+      if (hit && event.type === "pointerup" && !multi && !panning && traveled < 5) {
         const piece = view.pick(state, event.clientX, event.clientY);
         if (piece) choose(piece.id, { piece, keepAction: !!state.muscleAction });
       }
+      if (!pointers.size) panning = false;
     }
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
@@ -2005,9 +2332,10 @@
         const nextMode = state.active === piece.id && state.mode === "region" ? "whole" : "region";
         state.mode = nextMode;
         choose(piece.id, { piece, faceStructure: nextMode === "region" });
-      } else if (state.mode !== "whole" || state.zoom !== 1) {
+      } else if (state.mode !== "whole" || state.zoom !== 1 || state.pan[0] || state.pan[1]) {
         state.mode = "whole";
         state.zoom = 1;
+        state.pan = [0, 0];
         updateDetails();
         draw();
       }
@@ -2042,7 +2370,7 @@
     canvas.addEventListener("wheel", event => {
       if (compact && !(event.ctrlKey || document.activeElement === canvas)) return;
       event.preventDefault();
-      zoom(Math.exp(-event.deltaY * .0016));
+      zoom(Math.exp(-event.deltaY * .0016), event.clientX, event.clientY);
     }, { passive: false });
 
     showParts();
